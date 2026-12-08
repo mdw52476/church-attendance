@@ -320,6 +320,7 @@ function toAge(v: string): AgeGroup | null {
   const s = v.toLowerCase();
   if (!s) return null;
   if (/infant|baby|nursery/.test(s)) return 'infant';
+  if (/toddler/.test(s)) return 'toddler';
   if (/youth|teen|student|jr|middle|high/.test(s)) return 'youth';
   if (/kid|child|pre-?k|elementary/.test(s)) return 'kids';
   if (/adult|senior/.test(s)) return 'adult';

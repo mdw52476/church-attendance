@@ -3,8 +3,9 @@ import { addMonths, parseDate, todayStr } from '../util';
 
 /**
  * Age group from birthdate, using the US school-year cutoff (Sept 1):
- *   Infant: under 3
- *   Kids:   age 3 through 5th grade (Pre-K – 5th)
+ *   Infant: under 1
+ *   Toddler: 1–3
+ *   Kids:   age 4 through 5th grade (Pre-K – 5th)
  *   Youth:  6th – 12th grade
  *   Adult:  graduated
  */
@@ -13,7 +14,8 @@ export function ageGroupFromBirthdate(birthdate: string, on = todayStr()): AgeGr
   const b = parseDate(birthdate);
   const now = parseDate(on);
   const ageNow = yearsBetween(b, now);
-  if (ageNow < 3) return 'infant';
+  if (ageNow < 1) return 'infant';
+  if (ageNow < 4) return 'toddler';
   // Age on Sept 1 at the start of the current school year
   const syStartYear = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1; // Aug or later → new school year
   const ageAtCutoff = yearsBetween(b, new Date(syStartYear, 8, 1));
@@ -29,7 +31,7 @@ export function gradeFromBirthdate(birthdate: string, on = todayStr()): string {
   const now = parseDate(on);
   const syStartYear = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
   const g = yearsBetween(parseDate(birthdate), new Date(syStartYear, 8, 1)) - 5;
-  if (g < -2) return '';
+  if (g < -1) return ''; // under 4: no grade yet
   if (g < 0) return 'Pre-K';
   if (g === 0) return 'K';
   if (g <= 12) return ordinal(g) + ' grade';

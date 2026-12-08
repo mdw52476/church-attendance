@@ -163,6 +163,7 @@ export function parseName(raw: string): ParsedName {
 function ageFromTag(tag: string, text: string): AgeGroup | null {
   const t = tag.toLowerCase();
   if (/baby|infant|nursery/.test(t)) return 'infant';
+  if (/toddler/.test(t)) return 'toddler';
   if (/kid|pre-?k|child/.test(t)) return 'kids';
   if (/youth/.test(t)) return 'youth';
   if (/adult/.test(t)) return 'adult';

@@ -239,7 +239,7 @@ export function CheckIn({ eventId: routeEventId, onNavigate }: { eventId?: strin
 
   // ---- save ----
   const counts = useMemo(() => {
-    const c = { total: checked.size, adult: 0, youth: 0, kids: 0, infant: 0, first_time: 0, returning: 0, non_regular: 0 };
+    const c = { total: checked.size, adult: 0, youth: 0, kids: 0, toddler: 0, infant: 0, first_time: 0, returning: 0, non_regular: 0 };
     for (const id of checked) {
       const p = db.People.find((x) => x.id === id);
       if (!p) continue;

@@ -1,5 +1,5 @@
 export type Category = 'regular' | 'non_regular' | 'first_time' | 'returning';
-export type AgeGroup = 'adult' | 'youth' | 'kids' | 'infant';
+export type AgeGroup = 'adult' | 'youth' | 'kids' | 'toddler' | 'infant';
 export type FollowUp = '' | 'needed' | 'contacted' | 'done';
 
 export interface Person {
@@ -102,6 +102,7 @@ export const AGE_GROUPS: { id: AgeGroup; label: string }[] = [
   { id: 'adult', label: 'Adult' },
   { id: 'youth', label: 'Youth' },
   { id: 'kids', label: 'Kids' },
+  { id: 'toddler', label: 'Toddler' },
   { id: 'infant', label: 'Infant' },
 ];
 

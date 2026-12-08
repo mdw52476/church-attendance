@@ -30,6 +30,9 @@
   --infant: #e9b82c;
   --infant-soft: #fcefc2;
   --infant-ink: #6e5200;
+  --toddler: #d94f8c;
+  --toddler-soft: #fbe0ec;
+  --toddler-ink: #8f1f53;
   --kids: #5bb4ea;
   --kids-soft: #d9eefb;
   --kids-ink: #0d5a86;
@@ -73,6 +76,8 @@
     --youth-ink: #7fdca4;
     --infant-soft: #3d3313;
     --infant-ink: #f3d36d;
+    --toddler-soft: #42192c;
+    --toddler-ink: #f5a3c5;
     --kids-soft: #15344a;
     --kids-ink: #93d0f5;
     --first-soft: #2f2148;
@@ -454,6 +459,10 @@ main {
   background: var(--youth-soft);
   color: var(--youth-ink);
 }
+.chip.age-toddler {
+  background: var(--toddler-soft);
+  color: var(--toddler-ink);
+}
 .chip.age-infant {
   background: var(--infant-soft);
   color: var(--infant-ink);
@@ -583,6 +592,11 @@ main {
 .filter-chip.age-youth.on {
   background: var(--youth);
   border-color: var(--youth);
+  color: #fff;
+}
+.filter-chip.age-toddler.on {
+  background: var(--toddler);
+  border-color: var(--toddler);
   color: #fff;
 }
 .filter-chip.age-infant.on {
@@ -1107,6 +1121,11 @@ ul.compact .row-main {
   border-color: var(--youth);
   color: #fff;
 }
+.pill.age-toddler.on {
+  background: var(--toddler);
+  border-color: var(--toddler);
+  color: #fff;
+}
 .pill.age-infant.on {
   background: var(--infant);
   border-color: var(--infant);
@@ -1416,6 +1435,9 @@ details summary {
 }
 .meter-fill.age-youth {
   background: var(--youth);
+}
+.meter-fill.age-toddler {
+  background: var(--toddler);
 }
 .meter-fill.age-infant {
   background: var(--infant);
