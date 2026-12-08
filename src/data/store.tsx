@@ -6,6 +6,7 @@ import { applyAutoRules, ageGroupFromBirthdate } from '../logic/rules';
 import { defaultEventTypes } from './defaults';
 import { displayName, nowIso, uid } from '../util';
 import { AuthError } from './googleAuth';
+import { holdUpdates } from '../update';
 
 const EMPTY: DB = { People: [], Families: [], FamilyMembers: [], EventTypes: [], Events: [], Attendance: [], AuditLog: [] };
 
@@ -147,6 +148,11 @@ export function StoreProvider({ backend, children }: { backend: Backend; childre
   useEffect(() => {
     reload();
   }, [reload]);
+
+  useEffect(() => {
+    holdUpdates('saving', saving > 0);
+    return () => holdUpdates('saving', false);
+  }, [saving]);
 
   const value = useMemo<StoreValue>(() => {
     const savePerson = async (p: Person) => {

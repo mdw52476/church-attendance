@@ -5,6 +5,7 @@ import { DemoBackend } from './data/demoBackend';
 import { extractSheetId, getConfig, loadConfig, saveLocalConfig, type AppConfig } from './data/config';
 import { getEmail, hasValidToken, initAuth, isServerMode, passcodeSignIn, setClientId, signIn, signOut } from './data/googleAuth';
 import type { Backend } from './data/backend';
+import { applyUpdate, useUpdateState } from './update';
 import { CheckIn } from './pages/CheckIn';
 import { People } from './pages/People';
 import { History } from './pages/History';
@@ -237,6 +238,25 @@ const TABS = [
   { path: '/settings', label: 'Settings', icon: 'gear' },
 ];
 
+function UpdateBanner() {
+  const { available, unsaved } = useUpdateState();
+  if (!available) return null;
+  return (
+    <div className="banner update">
+      {unsaved ? (
+        'A new version is ready. Submit your check-ins first, then update.'
+      ) : (
+        <>
+          A new version is ready.{' '}
+          <button className="btn sm primary" onClick={applyUpdate}>
+            Update now
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 function Shell({ config, onSignOut, onSwitchToReal }: { config: AppConfig; onSignOut: () => void; onSwitchToReal: () => void }) {
   const { loading, error, toasts, authExpired, reload, saving, backend } = useStore();
   const { path, params, navigate } = useHashRoute();
@@ -304,6 +324,7 @@ function Shell({ config, onSignOut, onSwitchToReal }: { config: AppConfig; onSig
           <Icon name="refresh" size={18} />
         </button>
       </header>
+      <UpdateBanner />
       {authExpired && !error && (
         <div className="banner">
           Your Google sign-in expired.{' '}

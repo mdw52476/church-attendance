@@ -352,6 +352,11 @@ main {
   font-size: 0.9rem;
 }
 
+.banner.update {
+  background: var(--brand-soft);
+  color: var(--text);
+}
+
 .tabbar {
   position: fixed;
   left: 0;

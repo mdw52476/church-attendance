@@ -5,6 +5,7 @@ import { displayName, familyPrimary, fmtDate, fmtDateTime, matchesSearch, parseD
 import { AgeChip, CategoryChip, Empty, FilterChip, Icon, Modal, SearchBox, SectionBadge, Segmented, StatusChip } from '../components/ui';
 import { PersonForm } from '../components/PersonForm';
 import { FamilyForm } from './People';
+import { holdUpdates } from '../update';
 
 type View = 'list' | 'families' | 'sections';
 
@@ -105,6 +106,11 @@ export function CheckIn({ eventId: routeEventId, onNavigate }: { eventId?: strin
       /* ignore */
     }
   }, [dirty, checked, anon, anonNotes, notes, draftKey]);
+
+  useEffect(() => {
+    holdUpdates('checkin', dirty);
+    return () => holdUpdates('checkin', false);
+  }, [dirty]);
 
   useEffect(() => {
     const h = (e: BeforeUnloadEvent) => {

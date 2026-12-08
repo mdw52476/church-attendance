@@ -9,6 +9,9 @@ import { fmtTime } from './CheckIn';
 import { ageGroupFromBirthdate } from '../logic/rules';
 import { LegacyImport } from '../components/LegacyImport';
 import { getTheme, setTheme, type ThemeChoice } from '../theme';
+import { applyUpdate, checkForUpdate } from '../update';
+
+declare const __BUILD_TIME__: string;
 import { getServiceAccount, isServerMode } from '../data/googleAuth';
 
 export function Settings({ onSignOut, onSwitchToReal, sheetUrl }: { onSignOut: () => void; onSwitchToReal: () => void; sheetUrl: string }) {
@@ -155,6 +158,8 @@ export function Settings({ onSignOut, onSwitchToReal, sheetUrl }: { onSignOut: (
         <p className="muted small">Automatic follows your phone's light/dark setting. Saved on this device only.</p>
       </div>
 
+      <AppVersion />
+
       <div className="card">
         <h3>Account</h3>
         <button className="btn" onClick={onSignOut}>
@@ -182,6 +187,39 @@ export function Settings({ onSignOut, onSwitchToReal, sheetUrl }: { onSignOut: (
             </ul>
           )}
         </Modal>
+      )}
+    </div>
+  );
+}
+
+function AppVersion() {
+  const [msg, setMsg] = useState('');
+  const check = async () => {
+    setMsg('Checking…');
+    try {
+      if (await checkForUpdate()) {
+        setMsg('Updating…');
+        applyUpdate();
+      } else setMsg('You have the latest version.');
+    } catch {
+      setMsg("Couldn't check. Make sure you're online and try again.");
+    }
+  };
+  return (
+    <div className="card">
+      <h3>App version</h3>
+      <p className="muted small">
+        Published {new Date(__BUILD_TIME__).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}. The app updates itself when you open it.
+      </p>
+      <div className="btn-row">
+        <button className="btn" onClick={check}>
+          <Icon name="refresh" size={16} /> Check for updates
+        </button>
+      </div>
+      {msg && (
+        <p className="small" role="status">
+          {msg}
+        </p>
       )}
     </div>
   );
