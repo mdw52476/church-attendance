@@ -54,12 +54,14 @@ function ordinal(n: number) {
 }
 
 export const REGULAR_AFTER_MONTHS = 6;
+export const REGULAR_MIN_VISITS = 10;
 
 /**
  * Category rules (only ever move "up", never down, and never touch people set manually):
  *   1 visit                         → First-time guest
  *   2+ visits                       → Returning guest
- *   attending 6+ months after first → Regular
+ *   6+ months since first visit, and
+ *   10+ visits in the last 6 months → Regular (counted back from their latest visit)
  * Regular and Non-regular are set by people and never changed automatically.
  */
 export function computeCategory(p: Person, visitDates: string[]): Category {
@@ -68,7 +70,8 @@ export function computeCategory(p: Person, visitDates: string[]): Category {
   const sorted = [...visitDates].sort();
   const first = p.firstVisit && p.firstVisit < sorted[0] ? p.firstVisit : sorted[0];
   const last = sorted[sorted.length - 1];
-  if (sorted.length >= 2 && last >= addMonths(first, REGULAR_AFTER_MONTHS)) return 'regular';
+  const recent = sorted.filter((d) => d > addMonths(last, -REGULAR_AFTER_MONTHS)).length;
+  if (recent >= REGULAR_MIN_VISITS && last >= addMonths(first, REGULAR_AFTER_MONTHS)) return 'regular';
   if (sorted.length >= 2 || p.category === 'returning') return 'returning';
   return 'first_time';
 }

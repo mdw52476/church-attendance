@@ -109,7 +109,7 @@ Open the site on the phone, then:
 |---|---|
 | **First visit** | Someone added during check-in starts as a *First-time guest* and is flagged for follow-up. |
 | **2nd visit** (on a different day) | Becomes a *Returning guest*. |
-| **6 months after first visit** | Becomes a *Regular attendee*, the next time they're checked in. |
+| **10 visits in 6 months** | Becomes a *Regular attendee*, once it's also been 6 months since their first visit. |
 | **Manual override** | Choosing a category by hand locks it. The person's edit screen has a link to turn automatic updates back on. |
 | **Age groups** | With a birthdate entered, the group updates on its own: Infant (0–2), Kids (Pre-K–5th), Youth (6th–12th), Adult. School grades use a Sept 1 cutoff. You can also set it by hand. |
 | **Youth events** | Show only Youth on the check-in list. There's a "show everyone" switch if needed. |
