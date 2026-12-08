@@ -323,8 +323,9 @@ export function StoreProvider({ backend, children }: { backend: Backend; childre
         await chunked('People', people, 'people');
         await chunked('Families', families, 'families');
         await chunked('FamilyMembers', members, 'family members');
-        await chunked('Events', events, 'events');
+        // events last: they mark a date as imported, so an import that stops partway can simply be run again
         await chunked('Attendance', attendance, 'check-ins');
+        await chunked('Events', events, 'events');
         await upsert('AuditLog', [
           audit('import', 'data', '', `${people.length} people, ${families.length} families, ${events.length} events, ${attendance.length} check-ins`),
         ]);

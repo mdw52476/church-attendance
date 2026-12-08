@@ -4,10 +4,13 @@
 //   section header rows: A empty, B = section title ("Regular Attendees", ...)
 //   person rows: A = TRUE/FALSE, B = name ("Last, First (note)"), C = tag, then one mark per date
 // A mark is any non-empty cell other than FALSE/0 (TRUE, X, 1, 2…).
+//
+// The 2025 and mid-week tabs use a simpler layout ("names"): names in column A, no checkbox or tag
+// columns, sometimes a percentage in B, then one column per date.
 
 import type { AgeGroup, Attendance, Category, ChurchEvent, Family, FamilyMember, Person } from '../types';
 import { newPerson } from '../data/store';
-import { nowIso, parseDate, todayStr, uid } from '../util';
+import { addMonths, nowIso, parseDate, todayStr, uid } from '../util';
 
 export interface LegacyColumn {
   index: number;
@@ -22,6 +25,7 @@ export interface LegacyLayout {
   headerRow: number;
   totalRow: number;
   columns: LegacyColumn[];
+  style: 'checkbox' | 'names';
 }
 
 export interface SpecialChoice {
@@ -32,7 +36,7 @@ export interface SpecialChoice {
 
 export interface LegacyOptions {
   specials: Record<number, SpecialChoice>;
-  sundayTypeId: string;
+  sundayTypeId: string; // the event type this tab's dates are recorded as
   specialTypeId: string;
   existingPeople: Person[];
   existingEvents: ChurchEvent[];
@@ -72,7 +76,8 @@ const isMark = (v: string | undefined) => {
   return s !== '' && !/^(false|0|no)$/i.test(s);
 };
 
-export function detectLayout(values: string[][]): LegacyLayout | null {
+/** `sundays`: the tab records Sunday services, so a Monday/Saturday date is moved to that Sunday. */
+export function detectLayout(values: string[][], sundays = true): LegacyLayout | null {
   let headerRow = -1;
   for (let r = 0; r < Math.min(values.length, 12); r++) {
     if ((values[r] || []).filter((c) => DATE_RE.test(String(c).trim())).length >= 3) {
@@ -89,16 +94,21 @@ export function detectLayout(values: string[][]): LegacyLayout | null {
       break;
     }
   }
+  const checkboxes = values.slice(headerRow + 1).filter((r) => /^(true|false)$/i.test(String(r?.[0] ?? '').trim())).length;
+  const style = checkboxes >= 1 ? 'checkbox' : 'names';
   const columns: LegacyColumn[] = [];
-  for (let c = 3; c < header.length; c++) {
+  for (let c = style === 'checkbox' ? 3 : 1; c < header.length; c++) {
     const h = String(header[c] ?? '').trim();
     if (!h) continue;
     const total = totalRow >= 0 ? Number(String(values[totalRow][c] ?? '').replace(/[^\d]/g, '')) || 0 : 0;
     let date = parseSheetDate(h);
-    if (date) {
-      const dow = parseDate(date).getDay();
+    const dow = date ? parseDate(date).getDay() : -1;
+    if (date && sundays && dow >= 2 && dow <= 5) {
+      // a weekday among the Sundays (Christmas Eve): a special event, with the date already known
+      columns.push({ index: c, header: h, kind: 'special', date, total });
+    } else if (date) {
       let originalDate: string | undefined;
-      if (dow === 1 || dow === 6) {
+      if (sundays && (dow === 1 || dow === 6)) {
         // Sunday service recorded on a Monday/Saturday: snap to the Sunday
         const d = parseDate(date);
         d.setDate(d.getDate() + (dow === 1 ? -1 : 1));
@@ -110,13 +120,13 @@ export function detectLayout(values: string[][]): LegacyLayout | null {
       columns.push({ index: c, header: h, kind: 'special', date: '', total });
     }
   }
-  return { headerRow, totalRow, columns };
+  return { headerRow, totalRow, columns, style };
 }
 
 // ---------- names ----------
 
 const PLACEHOLDER =
-  /\b(guests?|kids?|child(ren)?|boy|girl|man|woman|lady|family|fam|friends?|mom|dad|mother|father|sister|brother|son|daughter|grand(son|daughter|ma|pa|kids|parents)|gma|gpa|husband|wife|cousin|neighbor|relative|boyfriend|girlfriend|gf|roommate|uncle|aunt|nephew|niece|step(sister|dad|mom)|parents|group|older|mystery|person|people|couple|someone|baby|other|and|with|from|sitting|member|bil|guy|know)\b/i;
+  /\b(guests?|kids?|child(ren)?|boy|girl|man|woman|lady|family|fam|friends?|mom|dad|mother|father|sister|brothers?|son|daughter|grand(son|daughter|ma|pa|kids|parents)|gma|gpa|husband|wife|cousin|neighbor|relative|boyfriend|girlfriend|gf|roommate|uncle|aunt|nephew|niece|step(sister|dad|mom)|parents|group|older|mystery|person|people|couple|someone|baby|other|and|with|from|sitting|member|bil|guy|know)\b/i;
 
 function looksPlaceholder(s: string) {
   return !s || PLACEHOLDER.test(s) || /\d|\?|['’]s\b/.test(s);
@@ -231,16 +241,37 @@ function matchRows(rows: Row[], oldEventIds: Map<string, string>, opts: LegacyOp
   const hasPast = rows.map((r) => r.dates.some((k) => oldEventIds.has(k)));
   rows.forEach((_, i) => !out[i] && hasPast[i] && tryMatch(i));
   rows.forEach((_, i) => !out[i] && !hasPast[i] && tryMatch(i));
+  // one person on two lines under two names ("Thompson, Louise" and "Louise (John's mom)")
+  rows.forEach((r, i) => !out[i] && r.renamed && (out[i] = out[rows.findIndex((x, j) => out[j] && x.renamed && x.raw === r.raw)]));
   return out;
 }
 
 // ---------- build ----------
+
+/** People written differently in the 2025 and mid-week tabs → how they were first imported, or are named in the app. */
+const ALSO_KNOWN_AS: Record<string, string> = {
+  'foy, austin': 'Jones, Austin',
+  'gabbard, hadley': 'Gabbard, Adley',
+  'whitmer, vanessa': 'Pearson, Vanessa',
+  "alexis (riley's girlfriend)": 'Dotson, Alexis',
+  'christi, tyler': 'Richardson, Tyler',
+  'baker, liv': 'Baker, Olivia',
+  'wensler, austin': 'Weisler, Austin',
+  'gingrich, one': 'Gingrich son',
+  'bolgiano, cambria': 'Bolgiano, Kambrey?',
+  'thompson, louise': "John Thompson's mom",
+  "louise (john's mom)": "John Thompson's mom",
+};
+
+/** Section titles in the "names" layout, where a person with no visits also has an otherwise empty row. */
+const SECTION_TITLE = /attendees?\)?$|^recent\/returning guests$|^1st time|^non-regular youth$/i;
 
 interface Row {
   raw: string;
   tag: string;
   section: string;
   name: ParsedName;
+  renamed?: boolean; // raw came from ALSO_KNOWN_AS
   dates: string[]; // event keys this row is marked on
 }
 
@@ -263,9 +294,18 @@ export function buildLegacy(values: string[][], layout: LegacyLayout, opts: Lega
 
   // ---- rows ----
   let rows: Row[] = [];
-  let section = '';
-  for (let r = layout.headerRow + 1; r < values.length; r++) {
+  const names = layout.style === 'names';
+  let section = names ? 'Regular Attendees' : '';
+  for (let r = (names ? Math.max(layout.headerRow, layout.totalRow) : layout.headerRow) + 1; r < values.length; r++) {
     const row = values[r] || [];
+    if (names) {
+      const written = String(row[0] ?? '').trim();
+      const raw = ALSO_KNOWN_AS[norm(written)] ?? written;
+      if (!raw) continue;
+      if (SECTION_TITLE.test(raw)) section = raw;
+      else rows.push({ raw, tag: '', section, name: parseName(raw), renamed: raw !== written, dates: cols.filter((col) => isMark(row[col.index])).map((col) => col.key) });
+      continue;
+    }
     const a = String(row[0] ?? '').trim();
     const b = String(row[1] ?? '').trim();
     const c = String(row[2] ?? '').trim();
@@ -284,7 +324,7 @@ export function buildLegacy(values: string[][], layout: LegacyLayout, opts: Lega
     const ev = opts.existingEvents.find((e) => e.eventTypeId === c.typeId && e.date === c.date);
     if (!ev) continue;
     oldEventIds.set(c.key, ev.id);
-    skippedEvents.push(`${c.name || 'Sunday'} ${c.date}`);
+    skippedEvents.push(`${c.name} ${c.date}`.trim());
   }
 
   // ---- match existing app people; a repeat import only needs rows marked on a new date ----
@@ -311,12 +351,12 @@ export function buildLegacy(values: string[][], layout: LegacyLayout, opts: Lega
     let category: Category;
     if (/1st|first/.test(tag)) category = visits.size >= 2 ? 'returning' : 'first_time';
     else if (/return/.test(tag)) category = 'returning';
-    else if (isRegularSection) category = 'regular';
+    else if (isRegularSection && !(names && addOn)) category = 'regular';
     else if (/non-?regular/i.test(row.section)) category = 'non_regular';
     else if (/guest/i.test(row.section) && (/1st|first/i.test(row.section) || !/return/i.test(row.section)) && visits.size <= 1) category = 'first_time';
     else category = 'returning';
     // unnamed placeholders stay on the check-in list only when they're part of a regular family
-    const inactive = /one time|past/i.test(row.section) || /non-?return/.test(tag) || (!n.named && !isRegularSection);
+    const inactive = /one time|past/i.test(row.section) || /non-?return/.test(tag) || (!n.named && (!isRegularSection || (names && addOn)));
     const age = ageFromTag(row.tag, row.raw);
     if (!n.named && !ex) placeholders.push(row.raw);
 
@@ -352,7 +392,7 @@ export function buildLegacy(values: string[][], layout: LegacyLayout, opts: Lega
       followUp: '',
       notes: row.section ? `Imported from "${row.section}"` : '',
     });
-    byKey.set(key, { person: p, existing: false, visits, firstTimeTag: /1st|first/.test(tag) || (/guest/i.test(row.section) && !/return/.test(tag)) });
+    byKey.set(key, { person: p, existing: false, visits, firstTimeTag: !names && (/1st|first/.test(tag) || (/guest/i.test(row.section) && !/return/.test(tag))) });
     rowPerson.push(p.id);
   }
   // age tags from the sheet are just tags, not locks — leave auto rules free once a birthdate exists
@@ -362,6 +402,8 @@ export function buildLegacy(values: string[][], layout: LegacyLayout, opts: Lega
   for (const e of entries) {
     const ds = [...e.visits].map((k) => colDate.get(k)!).sort();
     if (!e.existing && ds[0]) e.person.firstVisit = ds[0];
+    // older history: someone not seen in the last 6 months shouldn't land on the check-in list
+    if (!e.existing && addOn && ds.length && ds[ds.length - 1] < addMonths(todayStr(), -6)) e.person.status = 'inactive';
     // rows combined from two sections: two visits means they've returned
     if (!e.existing && e.person.category === 'first_time' && new Set(ds).size >= 2) e.person.category = 'returning';
   }

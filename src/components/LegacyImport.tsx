@@ -3,12 +3,22 @@ import { useStore } from '../data/store';
 import { listTabs, readTab } from '../data/otherSheet';
 import { buildLegacy, detectLayout, type LegacyLayout, type SpecialChoice } from '../logic/legacyImport';
 import { fmtDate } from '../util';
+import type { EventType } from '../types';
 import { Modal } from './ui';
+
+const MIDWEEK: EventType = { id: 'et_midweek', name: 'Mid-week', kind: 'custom', audience: 'all', dayOfWeek: '', time: '', active: true, sortOrder: 4 };
+
+/** Best guess for a column that isn't one of the tab's regular dates. */
+function specialDefaults(header: string, date: string): SpecialChoice {
+  if (/fr.?giving|friendsgiving/i.test(header)) return { include: true, name: 'Friendsgiving', date: '2026-11-17' };
+  if (/^g\.? ?friday|good friday/i.test(header)) return { include: true, name: 'Good Friday', date: '2025-04-18' };
+  return { include: true, name: date.endsWith('-12-24') ? 'Christmas Eve' : header, date };
+}
 
 type Step = 'link' | 'preview' | 'saving';
 
 export function LegacyImport({ onClose }: { onClose: () => void }) {
-  const { db, importData, reload, toast } = useStore();
+  const { db, importData, reload, saveEventType, toast } = useStore();
   const [step, setStep] = useState<Step>('link');
   const [link, setLink] = useState('');
   const [sheet, setSheet] = useState<{ id: string; title: string; tabs: string[] } | null>(null);
@@ -19,7 +29,10 @@ export function LegacyImport({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
 
-  const sundayType = db.EventTypes.find((t) => t.kind === 'sunday');
+  const midweekTab = /mid.?week/i.test(tab);
+  const midweekType = db.EventTypes.find((t) => /^mid.?week/i.test(t.name));
+  // the event type this tab's dates are recorded as
+  const mainType = midweekTab ? midweekType ?? MIDWEEK : db.EventTypes.find((t) => t.kind === 'sunday');
   const specialType = db.EventTypes.find((t) => t.kind === 'special');
 
   const loadTabs = async () => {
@@ -42,14 +55,11 @@ export function LegacyImport({ onClose }: { onClose: () => void }) {
     setBusy(`Reading “${tab}”…`);
     try {
       const v = await readTab(sheet.id, tab);
-      const l = detectLayout(v);
+      const l = detectLayout(v, !midweekTab);
       if (!l) throw new Error("Couldn't find a row of dates (like 11/15/26) at the top of that tab.");
       const sp: Record<number, SpecialChoice> = {};
       for (const c of l.columns)
-        if (c.kind === 'special') {
-          const friends = /fr.?giving|friendsgiving/i.test(c.header);
-          sp[c.index] = { include: true, name: friends ? 'Friendsgiving' : c.header, date: friends ? '2026-11-17' : '' };
-        }
+        if (c.kind === 'special') sp[c.index] = specialDefaults(c.header, c.date);
       setValues(v);
       setLayout(l);
       setSpecials(sp);
@@ -62,16 +72,16 @@ export function LegacyImport({ onClose }: { onClose: () => void }) {
   };
 
   const result = useMemo(() => {
-    if (!values || !layout || !sundayType || !specialType) return null;
+    if (!values || !layout || !mainType || !specialType) return null;
     return buildLegacy(values, layout, {
       specials,
-      sundayTypeId: sundayType.id,
+      sundayTypeId: mainType.id,
       specialTypeId: specialType.id,
       existingPeople: db.People,
       existingEvents: db.Events,
       existingAttendance: db.Attendance,
     });
-  }, [values, layout, specials, sundayType, specialType, db.People, db.Events, db.Attendance]);
+  }, [values, layout, specials, mainType?.id, specialType, db.People, db.Events, db.Attendance]);
 
   const newDates = result ? [...result.events].sort((a, b) => a.date.localeCompare(b.date)) : [];
   const missingSpecialDate = Object.values(specials).some((s) => s.include && !s.date);
@@ -81,13 +91,14 @@ export function LegacyImport({ onClose }: { onClose: () => void }) {
     setStep('saving');
     setErr('');
     try {
+      if (midweekTab && !midweekType) await saveEventType(MIDWEEK);
       await importData(result.newPeople, result.families, result.members, result.events, result.attendance, setBusy);
       setBusy('Updating guest categories…');
       await reload();
       toast(`Imported ${result.newPeople.length} people, ${result.events.length} events and ${result.attendance.length} check-ins`);
       onClose();
     } catch (e) {
-      setErr(`Import stopped: ${(e as Error).message}. Some rows may have been saved; check the sheet before trying again.`);
+      setErr(`Import stopped: ${(e as Error).message}. Check your connection, refresh the app, and run the import again. Dates that didn't finish will be picked up.`);
       setStep('preview');
       setBusy('');
     }
@@ -160,7 +171,7 @@ export function LegacyImport({ onClose }: { onClose: () => void }) {
             const col = layout.columns.find((c) => c.index === Number(idx))!;
             return (
               <div key={idx} className="card">
-                <b>Column “{col.header}”</b> isn't a date. Import it as a special event?
+                <b>Column “{col.header}”</b> isn't a regular {mainType?.name} date. Import it as a special event?
                 <label className="check-line">
                   <input type="checkbox" checked={s.include} onChange={(e) => setSpecials({ ...specials, [idx]: { ...s, include: e.target.checked } })} /> Import it
                 </label>
@@ -214,7 +225,7 @@ export function LegacyImport({ onClose }: { onClose: () => void }) {
                 const named = result.attendance.filter((a) => a.eventId === e.id).length;
                 return (
                   <li key={e.id}>
-                    <b>{fmtDate(e.date)}</b> {e.name || 'Sunday service'}: {named + e.anonCount} total
+                    <b>{fmtDate(e.date)}</b> {e.name || mainType?.name}: {named + e.anonCount} total
                     {e.anonCount ? ` (${named} named + ${e.anonCount} anonymous)` : ''}
                   </li>
                 );
@@ -222,7 +233,7 @@ export function LegacyImport({ onClose }: { onClose: () => void }) {
             </ul>
           ) : (
             <p className="muted small">
-              New dates from {fmtDate(newDates[0].date)} to {fmtDate(newDates[newDates.length - 1].date)}.
+              {mainType?.name}: new dates from {fmtDate(newDates[0].date)} to {fmtDate(newDates[newDates.length - 1].date)}.
             </p>
           )}
           {result.matchedExisting > 0 && <p className="small">{result.matchedExisting} people are already in the app. They get the new dates added; their details and families stay as they are.</p>}
