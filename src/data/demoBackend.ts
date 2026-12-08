@@ -114,7 +114,7 @@ function seed(): Record<TableName, RawRow[]> {
     const kids = i % 3;
     for (let k = 0; k < kids + (i % 4 === 0 ? 1 : 0); k++) {
       const age = [1, 4, 7, 10, 13, 16][(i + k * 2) % 6];
-      const ag: AgeGroup = age < 1 ? 'infant' : age < 4 ? 'toddler' : age < 11 ? 'kids' : 'youth';
+      const ag: AgeGroup = age < 1 ? 'infant' : age < 3 ? 'toddler' : age < 5 ? 'prek' : age < 11 ? 'kids' : 'youth';
       fmembers.push(mk(rnd(KIDS, i * 2 + k), last, ag, bdayYearsAgo(age, i + k), section));
     }
     fam.primaryAdultId = dad.id;

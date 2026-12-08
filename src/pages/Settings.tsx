@@ -321,6 +321,7 @@ function toAge(v: string): AgeGroup | null {
   if (!s) return null;
   if (/infant|baby|nursery/.test(s)) return 'infant';
   if (/toddler/.test(s)) return 'toddler';
+  if (/^pre-?\s?k/.test(s)) return 'prek'; // but "Kids (Pre-K to 5th)" is Kids
   if (/youth|teen|student|jr|middle|high/.test(s)) return 'youth';
   if (/kid|child|pre-?k|elementary/.test(s)) return 'kids';
   if (/adult|senior/.test(s)) return 'adult';

@@ -63,7 +63,7 @@ function normalizePerson(p: Person): Person {
   return {
     ...p,
     category: (['regular', 'non_regular', 'first_time', 'returning'].includes(p.category) ? p.category : 'regular') as Person['category'],
-    ageGroup: (['adult', 'youth', 'kids', 'toddler', 'infant'].includes(p.ageGroup) ? p.ageGroup : 'adult') as Person['ageGroup'],
+    ageGroup: (['adult', 'youth', 'kids', 'prek', 'toddler', 'infant'].includes(p.ageGroup) ? p.ageGroup : 'adult') as Person['ageGroup'],
     status: p.status === 'inactive' || p.status === 'deceased' ? p.status : 'active',
   };
 }

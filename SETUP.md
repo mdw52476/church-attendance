@@ -111,7 +111,7 @@ Open the site on the phone, then:
 | **2nd visit** (on a different day) | Becomes a *Returning guest*. |
 | **10 visits in 6 months** | Becomes a *Regular attendee*, once it's also been 6 months since their first visit. |
 | **Manual override** | Choosing a category by hand locks it. The person's edit screen has a link to turn automatic updates back on. |
-| **Age groups** | With a birthdate entered, the group updates on its own: Infant (under 1), Toddler (1–3), Kids (4–5th grade), Youth (6th–12th), Adult. School grades use a Sept 1 cutoff. You can also set it by hand. |
+| **Age groups** | With a birthdate entered, the group updates on its own: Infant (under 1), Toddler (1–2), Pre-K (3–4), Kids (5 through 5th grade), Youth (6th–12th), Adult. School grades use a Sept 1 cutoff. You can also set it by hand. |
 | **Youth events** | Show only Youth on the check-in list. There's a "show everyone" switch if needed. |
 | **Absentees** | *Reports → Absent* lists regular attendees who missed the last N services in a row. |
 
