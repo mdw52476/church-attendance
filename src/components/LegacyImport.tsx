@@ -69,10 +69,11 @@ export function LegacyImport({ onClose }: { onClose: () => void }) {
       specialTypeId: specialType.id,
       existingPeople: db.People,
       existingEvents: db.Events,
+      existingAttendance: db.Attendance,
     });
-  }, [values, layout, specials, sundayType, specialType, db.People, db.Events]);
+  }, [values, layout, specials, sundayType, specialType, db.People, db.Events, db.Attendance]);
 
-  const dates = layout?.columns.filter((c) => c.kind === 'date').map((c) => c.date).sort() ?? [];
+  const newDates = result ? [...result.events].sort((a, b) => a.date.localeCompare(b.date)) : [];
   const missingSpecialDate = Object.values(specials).some((s) => s.include && !s.date);
 
   const doImport = async () => {
@@ -128,7 +129,7 @@ export function LegacyImport({ onClose }: { onClose: () => void }) {
 
       {step === 'link' && (
         <>
-          <p>Brings in people, families and every Sunday from your original attendance spreadsheet. Your old sheet is only read, never changed.</p>
+          <p>Brings in people, families and every Sunday from your original attendance spreadsheet. Your old sheet is only read, never changed. You can run it again later: only dates that aren't in the app yet are added.</p>
           <label className="field">
             <span>Link to the old sheet</span>
             <input
@@ -183,16 +184,16 @@ export function LegacyImport({ onClose }: { onClose: () => void }) {
             <div className="kpi">
               <b>{result.newPeople.length}</b>
               <span>
-                People ({result.activeCount} active, {result.inactiveCount} inactive)
+                New people ({result.activeCount} active, {result.inactiveCount} inactive)
               </span>
             </div>
             <div className="kpi">
               <b>{result.families.length}</b>
-              <span>Families</span>
+              <span>New families</span>
             </div>
             <div className="kpi">
               <b>{result.events.length}</b>
-              <span>Events</span>
+              <span>New events</span>
             </div>
             <div className="kpi">
               <b>{result.attendance.length.toLocaleString()}</b>
@@ -203,18 +204,44 @@ export function LegacyImport({ onClose }: { onClose: () => void }) {
               <span>Anonymous (to match sheet totals)</span>
             </div>
           </div>
-          {dates.length > 0 && (
+          {newDates.length === 0 ? (
+            <p>
+              <b>Nothing new to import.</b> Every date in this tab is already in the app.
+            </p>
+          ) : newDates.length <= 12 ? (
+            <ul className="plain">
+              {newDates.map((e) => {
+                const named = result.attendance.filter((a) => a.eventId === e.id).length;
+                return (
+                  <li key={e.id}>
+                    <b>{fmtDate(e.date)}</b> {e.name || 'Sunday service'}: {named + e.anonCount} total
+                    {e.anonCount ? ` (${named} named + ${e.anonCount} anonymous)` : ''}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
             <p className="muted small">
-              Sundays from {fmtDate(dates[0])} to {fmtDate(dates[dates.length - 1])}.
+              New dates from {fmtDate(newDates[0].date)} to {fmtDate(newDates[newDates.length - 1].date)}.
             </p>
           )}
-          {result.matchedExisting > 0 && <p className="small">{result.matchedExisting} people are already in the app and will get their history added instead of a duplicate.</p>}
+          {result.matchedExisting > 0 && <p className="small">{result.matchedExisting} people are already in the app. They get the new dates added; their details and families stay as they are.</p>}
+          {result.inactiveAttendees.length > 0 && (
+            <p className="small">
+              Marked inactive in the app but attended on these dates (they stay inactive): {result.inactiveAttendees.join(', ')}
+            </p>
+          )}
           {result.notes.map((n) => (
             <p key={n} className="small">
               • {n}
             </p>
           ))}
-          {result.skippedEvents.length > 0 && <p className="small">Already in the app, skipped: {result.skippedEvents.join(', ')}</p>}
+          {result.skippedEvents.length > 0 && (
+            <details>
+              <summary>{result.skippedEvents.length} dates already in the app (skipped)</summary>
+              <p className="small">{result.skippedEvents.join(', ')}</p>
+            </details>
+          )}
 
           <details>
             <summary>{result.families.length} families</summary>
@@ -248,8 +275,8 @@ export function LegacyImport({ onClose }: { onClose: () => void }) {
               </ul>
             </details>
           )}
-          <details>
-            <summary>All people</summary>
+          <details open={result.addOn && result.newPeople.length > 0}>
+            <summary>{result.newPeople.length} new people</summary>
             <div className="table-wrap">
               <table className="table compact">
                 <thead>

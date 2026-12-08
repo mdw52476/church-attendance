@@ -36,6 +36,7 @@ export interface LegacyOptions {
   specialTypeId: string;
   existingPeople: Person[];
   existingEvents: ChurchEvent[];
+  existingAttendance: Attendance[];
 }
 
 export interface LegacyResult {
@@ -52,6 +53,8 @@ export interface LegacyResult {
   notes: string[];
   activeCount: number;
   inactiveCount: number;
+  addOn: boolean; // an earlier import exists, so only new dates are brought in
+  inactiveAttendees: string[]; // people marked inactive in the app who attended one of the new dates
 }
 
 const DATE_RE = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/;
@@ -162,6 +165,75 @@ function ageFromTag(tag: string, text: string): AgeGroup | null {
 
 const catRank: Record<Category, number> = { first_time: 0, returning: 1, non_regular: 2, regular: 3 };
 
+// ---------- matching rows to people already in the app ----------
+
+const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+const fullName = (first: string, last: string) => (first && last ? norm(`${first} ${last}`) : '');
+/** The name the importer stores on attendance rows; it survives later renames in the app. */
+const importName = (n: { first: string; last: string; description: string }) => norm([n.first, n.last].filter(Boolean).join(' ') || n.description);
+
+/**
+ * Finds the app person for each sheet row, so a repeat import never recreates anyone.
+ * A current full name wins. Otherwise candidates share the same name/description text, or were
+ * imported under that name and later renamed; past attendance picks between them.
+ */
+function matchRows(rows: Row[], oldEventIds: Map<string, string>, opts: LegacyOptions): (Person | undefined)[] {
+  const out: (Person | undefined)[] = rows.map(() => undefined);
+  const claimed = new Set<string>();
+  const byFull = new Map<string, Person>();
+  for (const p of opts.existingPeople) {
+    const k = fullName(p.firstName, p.lastName);
+    if (k && !byFull.has(k)) byFull.set(k, p);
+  }
+  rows.forEach((row, i) => {
+    const p = byFull.get(fullName(row.name.first, row.name.last));
+    if (p) {
+      out[i] = p;
+      claimed.add(p.id);
+    }
+  });
+
+  const relevant = new Set(oldEventIds.values());
+  const attended = new Map<string, Set<string>>();
+  const importedAs = new Map<string, Set<string>>();
+  const add = (m: Map<string, Set<string>>, k: string, v: string) => (m.get(k) ?? m.set(k, new Set()).get(k)!).add(v);
+  for (const a of opts.existingAttendance) {
+    if (relevant.has(a.eventId)) add(attended, a.personId, a.eventId);
+    if (a.checkedInBy === 'import') add(importedAs, norm(a.personName), a.personId);
+  }
+  const ident = (first: string, last: string, description: string) => [first, last, description].map(norm).join('|');
+
+  const tryMatch = (i: number) => {
+    const n = rows[i].name;
+    const marks = rows[i].dates.map((k) => oldEventIds.get(k)).filter((id): id is string => !!id);
+    const aliases = importedAs.get(importName(n)) ?? new Set<string>();
+    let best: { p: Person; score: number } | null = null;
+    for (const p of opts.existingPeople) {
+      if (claimed.has(p.id)) continue;
+      const sameText = !(n.first && n.last) && ident(p.firstName, p.lastName, p.description) === ident(n.first, n.last, n.description);
+      if (!sameText && !aliases.has(p.id)) continue;
+      const seen = attended.get(p.id) ?? new Set<string>();
+      const hits = marks.filter((id) => seen.has(id)).length;
+      if (!sameText) {
+        // same old name only: needs matching history, or a name specific enough to be unique
+        const specific = (n.first && n.last) || (!n.first && !n.last);
+        if (marks.length ? hits / marks.length < 0.8 : !(specific && aliases.size === 1)) continue;
+      }
+      const score = hits - (marks.length - hits) - (seen.size - hits) * 0.5;
+      if (!best || score > best.score) best = { p, score };
+    }
+    if (best) {
+      out[i] = best.p;
+      claimed.add(best.p.id);
+    }
+  };
+  // rows with past attendance claim their person first; a brand-new row can't take someone else's
+  const hasPast = rows.map((r) => r.dates.some((k) => oldEventIds.has(k)));
+  rows.forEach((_, i) => !out[i] && hasPast[i] && tryMatch(i));
+  rows.forEach((_, i) => !out[i] && !hasPast[i] && tryMatch(i));
+  return out;
+}
+
 // ---------- build ----------
 
 interface Row {
@@ -190,7 +262,7 @@ export function buildLegacy(values: string[][], layout: LegacyLayout, opts: Lega
   for (const c of layout.columns) if (c.originalDate) notes.push(`${c.header} is not a Sunday, so it was recorded as Sunday ${c.date}.`);
 
   // ---- rows ----
-  const rows: Row[] = [];
+  let rows: Row[] = [];
   let section = '';
   for (let r = layout.headerRow + 1; r < values.length; r++) {
     const row = values[r] || [];
@@ -206,16 +278,33 @@ export function buildLegacy(values: string[][], layout: LegacyLayout, opts: Lega
     rows.push({ raw: b, tag: c, section, name: parseName(b), dates: cols.filter((col) => isMark(row[col.index])).map((col) => col.key) });
   }
 
-  // ---- people (merge duplicates by first+last, and match existing app people) ----
-  const existingByName = new Map<string, Person>();
-  for (const p of opts.existingPeople) if (p.firstName && p.lastName) existingByName.set(`${p.firstName} ${p.lastName}`.toLowerCase(), p);
+  // ---- dates already in the app (one event per type and day) ----
+  const oldEventIds = new Map<string, string>();
+  for (const c of cols) {
+    const ev = opts.existingEvents.find((e) => e.eventTypeId === c.typeId && e.date === c.date);
+    if (!ev) continue;
+    oldEventIds.set(c.key, ev.id);
+    skippedEvents.push(`${c.name || 'Sunday'} ${c.date}`);
+  }
+
+  // ---- match existing app people; a repeat import only needs rows marked on a new date ----
+  const addOn = opts.existingEvents.some((e) => e.createdBy === 'import');
+  let matched = matchRows(rows, oldEventIds, opts);
+  if (addOn) {
+    const keep = rows.map((r) => r.dates.some((k) => !oldEventIds.has(k)));
+    matched = matched.filter((_, i) => keep[i]);
+    rows = rows.filter((_, i) => keep[i]);
+  }
+
+  // ---- people (duplicate rows are merged by first+last) ----
   const byKey = new Map<string, { person: Person; existing: boolean; visits: Set<string>; firstTimeTag: boolean }>();
   const rowPerson: string[] = [];
   const colDate = new Map(cols.map((c) => [c.key, c.date]));
 
-  for (const row of rows) {
+  for (const [i, row] of rows.entries()) {
     const n = row.name;
-    const key = n.named && n.last ? `${n.first} ${n.last}`.toLowerCase() : `__row${rowPerson.length}`;
+    const ex = matched[i];
+    const key = ex ? `__id${ex.id}` : n.named && n.last ? fullName(n.first, n.last) : `__row${i}`;
     const visits = new Set(row.dates);
     const isRegularSection = /^\W*regular/i.test(row.section) && !/non-?regular/i.test(row.section);
     const tag = row.tag.toLowerCase();
@@ -224,18 +313,20 @@ export function buildLegacy(values: string[][], layout: LegacyLayout, opts: Lega
     else if (/return/.test(tag)) category = 'returning';
     else if (isRegularSection) category = 'regular';
     else if (/non-?regular/i.test(row.section)) category = 'non_regular';
-    else if (/guest/i.test(row.section) && !/return/i.test(row.section) && visits.size <= 1) category = 'first_time';
+    else if (/guest/i.test(row.section) && (/1st|first/i.test(row.section) || !/return/i.test(row.section)) && visits.size <= 1) category = 'first_time';
     else category = 'returning';
     // unnamed placeholders stay on the check-in list only when they're part of a regular family
     const inactive = /one time|past/i.test(row.section) || /non-?return/.test(tag) || (!n.named && !isRegularSection);
     const age = ageFromTag(row.tag, row.raw);
-    if (!n.named) placeholders.push(row.raw);
+    if (!n.named && !ex) placeholders.push(row.raw);
 
     const prev = byKey.get(key);
     if (prev) {
       merged.push(row.raw);
       row.dates.forEach((d) => prev.visits.add(d));
       const p = prev.person;
+      rowPerson.push(p.id);
+      if (prev.existing) continue; // never change details already kept in the app
       if (catRank[category] > catRank[p.category]) p.category = category;
       if (!inactive) p.status = 'active';
       if (age && !p.ageGroupManual) {
@@ -243,10 +334,8 @@ export function buildLegacy(values: string[][], layout: LegacyLayout, opts: Lega
         p.ageGroupManual = true;
       }
       if (n.description && !p.description.includes(n.description)) p.description = [p.description, n.description].filter(Boolean).join('; ');
-      rowPerson.push(p.id);
       continue;
     }
-    const ex = existingByName.get(key);
     if (ex) {
       byKey.set(key, { person: ex, existing: true, visits, firstTimeTag: false });
       rowPerson.push(ex.id);
@@ -267,7 +356,7 @@ export function buildLegacy(values: string[][], layout: LegacyLayout, opts: Lega
     rowPerson.push(p.id);
   }
   // age tags from the sheet are just tags, not locks — leave auto rules free once a birthdate exists
-  for (const { person } of byKey.values()) if (person.ageGroupManual && !person.birthdate) person.ageGroupManual = false;
+  for (const { person, existing } of byKey.values()) if (!existing && person.ageGroupManual && !person.birthdate) person.ageGroupManual = false;
 
   const entries = [...byKey.values()];
   for (const e of entries) {
@@ -285,7 +374,9 @@ export function buildLegacy(values: string[][], layout: LegacyLayout, opts: Lega
   const closeGroup = () => {
     if (!group) return;
     const ids = [...new Set(group.ids)];
-    if (ids.length >= 2) {
+    // on a repeat import, leave the families already set up in the app alone
+    const known = addOn && ids.some((id) => opts.existingPeople.some((p) => p.id === id));
+    if (ids.length >= 2 && !known) {
       const ps = ids.map((id) => peopleById.get(id)!);
       const primary = ps.find((p) => p.ageGroup === 'adult' && p.firstName) ?? ps.find((p) => p.firstName);
       const f: Family = { id: uid('f'), name: group.name, primaryAdultId: primary?.id ?? '', notes: '' };
@@ -313,7 +404,6 @@ export function buildLegacy(values: string[][], layout: LegacyLayout, opts: Lega
   closeGroup();
 
   // ---- events ----
-  const existingEv = new Set(opts.existingEvents.map((e) => `${e.eventTypeId}|${e.date}${e.name ? '|' + e.name : ''}`));
   const events: ChurchEvent[] = [];
   const eventIdByKey = new Map<string, string>();
   const namedCount = new Map<string, number>();
@@ -321,12 +411,7 @@ export function buildLegacy(values: string[][], layout: LegacyLayout, opts: Lega
   let anonymousTotal = 0;
   const ts = nowIso();
   for (const c of cols) {
-    if (eventIdByKey.has(c.key)) continue;
-    const probe = c.kind === 'special' ? `${c.typeId}|${c.date}|${c.name}` : `${c.typeId}|${c.date}`;
-    if (existingEv.has(probe)) {
-      skippedEvents.push(`${c.name || 'Sunday'} ${c.date}`);
-      continue;
-    }
+    if (eventIdByKey.has(c.key) || oldEventIds.has(c.key)) continue;
     const named = namedCount.get(c.key) ?? 0;
     if (!named && !c.total) continue;
     const anon = Math.max(0, c.total - named);
@@ -386,5 +471,9 @@ export function buildLegacy(values: string[][], layout: LegacyLayout, opts: Lega
     notes,
     activeCount: newPeople.filter((p) => p.status === 'active').length,
     inactiveCount: newPeople.filter((p) => p.status === 'inactive').length,
+    addOn,
+    inactiveAttendees: entries
+      .filter((e) => e.existing && e.person.status === 'inactive' && [...e.visits].some((k) => eventIdByKey.has(k)))
+      .map((e) => (e.person.firstName ? `${e.person.firstName} ${e.person.lastName}`.trim() : e.person.description || e.person.lastName)),
   };
 }
