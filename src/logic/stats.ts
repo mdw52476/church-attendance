@@ -112,13 +112,15 @@ export function personStats(db: DB, events: ChurchEvent[]): PersonStat[] {
   return db.People.map((p) => {
     const ds = (attended.get(p.id) ?? []).sort();
     const start = [p.firstVisit, firstEver.get(p.id)].filter(Boolean).sort()[0] || (p.category === 'regular' ? '' : p.createdAt.slice(0, 10));
-    const possible = events.filter((e) => !start || e.date >= start).length;
+    const last = lastAttended(db, p.id);
+    // for someone who has passed away, stop counting at their last visit
+    const possible = events.filter((e) => (!start || e.date >= start) && (p.status !== 'deceased' || e.date <= last)).length;
     return {
       person: p,
       attended: ds.length,
       possible: Math.max(possible, ds.length),
       rate: possible ? ds.length / Math.max(possible, ds.length) : 0,
-      last: lastAttended(db, p.id),
+      last,
       first: firstEver.get(p.id) ?? '',
     };
   });

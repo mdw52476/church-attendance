@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import type { AgeGroup, Category } from '../types';
+import type { AgeGroup, Category, Person } from '../types';
 import { ageLabel } from '../types';
 
 export function AgeChip({ age, small }: { age: AgeGroup; small?: boolean }) {
@@ -10,6 +10,11 @@ export function CategoryChip({ cat, small, showRegular }: { cat: Category; small
   if (cat === 'regular' && !showRegular) return null;
   const label = cat === 'first_time' ? 'First-time' : cat === 'returning' ? 'Returning' : cat === 'non_regular' ? 'Non-regular' : 'Regular';
   return <span className={`chip cat-${cat} ${small ? 'sm' : ''}`}>{label}</span>;
+}
+
+export function StatusChip({ status, small }: { status: Person['status']; small?: boolean }) {
+  if (status === 'active') return null;
+  return <span className={`chip inactive ${small ? 'sm' : ''}`}>{status === 'deceased' ? 'Deceased' : 'Inactive'}</span>;
 }
 
 export function SectionBadge({ section }: { section: string }) {

@@ -1,4 +1,4 @@
-import type { Person } from './types';
+import type { Family, Person } from './types';
 
 export const uid = (prefix: string) =>
   prefix + '_' + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 7);
@@ -46,6 +46,14 @@ export function displayName(p: Pick<Person, 'firstName' | 'lastName' | 'descript
   if (!f && !l) return p.description ? `(${p.description})` : '(no name)';
   if (order === 'last' && l) return f ? `${l}, ${f}` : l;
   return [f, l].filter(Boolean).join(' ');
+}
+
+/** The adult a family is listed under: the chosen primary adult, or the next adult if they're no longer attending. */
+export function familyPrimary(f: Family, members: Person[]): Person | undefined {
+  const adults = members.filter((p) => p.ageGroup === 'adult' && p.firstName);
+  const chosen = members.find((p) => p.id === f.primaryAdultId);
+  if (chosen?.status === 'active') return chosen;
+  return adults.find((p) => p.status === 'active') ?? (chosen?.status === 'inactive' ? chosen : adults.find((p) => p.status === 'inactive'));
 }
 
 export function sortKey(p: Person, order: 'first' | 'last') {

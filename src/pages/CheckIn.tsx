@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../data/store';
 import { AGE_GROUPS, CATEGORIES, SECTIONS, type AgeGroup, type Category, type ChurchEvent, type EventType, type Family, type Person } from '../types';
-import { displayName, fmtDate, fmtDateTime, matchesSearch, parseDate, sortKey, todayStr, uid } from '../util';
-import { AgeChip, CategoryChip, Empty, FilterChip, Icon, Modal, SearchBox, SectionBadge, Segmented } from '../components/ui';
+import { displayName, familyPrimary, fmtDate, fmtDateTime, matchesSearch, parseDate, sortKey, todayStr, uid } from '../util';
+import { AgeChip, CategoryChip, Empty, FilterChip, Icon, Modal, SearchBox, SectionBadge, Segmented, StatusChip } from '../components/ui';
 import { PersonForm } from '../components/PersonForm';
 import { FamilyForm } from './People';
 
@@ -301,7 +301,7 @@ export function CheckIn({ eventId: routeEventId, onNavigate }: { eventId?: strin
             <span className="tags">
               <AgeChip age={p.ageGroup} small />
               <CategoryChip cat={p.category} small />
-              {p.status === 'inactive' && <span className="chip sm inactive">Inactive</span>}
+              <StatusChip status={p.status} small />
               {(p.firstName || p.lastName) && p.description && <span className="desc">{p.description}</span>}
             </span>
           </span>
@@ -331,11 +331,11 @@ export function CheckIn({ eventId: routeEventId, onNavigate }: { eventId?: strin
       <>
         {fams.map(({ f, mem }) => {
           const all = mem.every((p) => checked.has(p.id));
-          const pa = db.People.find((p) => p.id === f.primaryAdultId);
+          const pa = familyPrimary(f, membersOf(f.id));
           const sorted = [...mem].sort((a, b) => sortKey(a, order).localeCompare(sortKey(b, order)));
           // "Primary only": show the primary adult; the rest stay tucked away until the family is opened.
           // Searching always shows the matching people.
-          const lead = sorted.find((p) => p.id === f.primaryAdultId) ?? sorted[0];
+          const lead = sorted.find((p) => p.id === pa?.id) ?? sorted[0];
           const collapsed = primaryOnly && !q.trim() && !expanded.has(f.id) && sorted.length > 1;
           const shown = collapsed ? [lead] : [lead, ...sorted.filter((p) => p !== lead)];
           const hidden = sorted.filter((p) => p !== lead);
@@ -757,7 +757,7 @@ export function CheckIn({ eventId: routeEventId, onNavigate }: { eventId?: strin
           <div className="list-buttons">
             {(familiesOf.get(famPick.id) ?? []).map((fid) => {
               const f = db.Families.find((x) => x.id === fid);
-              const pa = db.People.find((x) => x.id === f?.primaryAdultId);
+              const pa = f && familyPrimary(f, membersOf(fid));
               return (
                 <button
                   key={fid}

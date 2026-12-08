@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../data/store';
 import { AGE_GROUPS, CATEGORIES, SECTIONS, type AgeGroup, type Category, type Family, type Person } from '../types';
-import { displayName, downloadFile, fmtDate, matchesSearch, pct, sortKey, toCsv, todayStr, uid } from '../util';
-import { AgeChip, CategoryChip, Confirm, Empty, FilterChip, Icon, Modal, SearchBox, SectionBadge, Segmented } from '../components/ui';
+import { displayName, downloadFile, familyPrimary, fmtDate, matchesSearch, pct, sortKey, toCsv, todayStr, uid } from '../util';
+import { AgeChip, CategoryChip, Confirm, Empty, FilterChip, Icon, Modal, SearchBox, SectionBadge, Segmented, StatusChip } from '../components/ui';
 import { PersonForm } from '../components/PersonForm';
 import { personStats } from '../logic/stats';
 import { ageYears, gradeFromBirthdate } from '../logic/rules';
@@ -34,21 +34,22 @@ function PeopleList() {
   const [ageF, setAgeF] = useState<AgeGroup[]>([]);
   const [catF, setCatF] = useState<Category[]>([]);
   const [secF, setSecF] = useState<string[]>([]);
-  const [showInactive, setShowInactive] = useState(false);
+  const [statusF, setStatusF] = useState<Person['status']>('active');
+  const anyDeceased = db.People.some((p) => p.status === 'deceased');
   const [detail, setDetail] = useState<Person | null>(null);
   const [editing, setEditing] = useState<Person | null>(null);
   const [adding, setAdding] = useState(false);
 
   const list = useMemo(
     () =>
-      // normal list = active people; the Inactive filter switches to only the inactive ones
-      db.People.filter((p) => (showInactive ? p.status === 'inactive' : p.status === 'active'))
+      // normal list = active people; the status filters switch to only inactive or only deceased
+      db.People.filter((p) => p.status === statusF)
         .filter((p) => matchesSearch(p, q))
         .filter((p) => !ageF.length || ageF.includes(p.ageGroup))
         .filter((p) => !catF.length || catF.includes(p.category))
         .filter((p) => !secF.length || secF.includes(p.section))
         .sort((a, b) => sortKey(a, order).localeCompare(sortKey(b, order))),
-    [db.People, q, ageF, catF, secF, showInactive, order],
+    [db.People, q, ageF, catF, secF, statusF, order],
   );
 
   const exportCsv = () => {
@@ -88,9 +89,14 @@ function PeopleList() {
               Sec {s}
             </FilterChip>
           ))}
-          <FilterChip on={showInactive} onClick={() => setShowInactive((x) => !x)}>
+          <FilterChip on={statusF === 'inactive'} onClick={() => setStatusF((x) => (x === 'inactive' ? 'active' : 'inactive'))}>
             Inactive only
           </FilterChip>
+          {(anyDeceased || statusF === 'deceased') && (
+            <FilterChip on={statusF === 'deceased'} onClick={() => setStatusF((x) => (x === 'deceased' ? 'active' : 'deceased'))}>
+              Deceased only
+            </FilterChip>
+          )}
         </div>
         <div className="toolbar-row">
           <span className="muted small">{list.length} people</span>
@@ -118,8 +124,8 @@ function PeopleList() {
                   <span className="tags">
                     <AgeChip age={p.ageGroup} small />
                     <CategoryChip cat={p.category} small />
-                    {p.status === 'inactive' && <span className="chip sm inactive">Inactive</span>}
-                    {p.followUp === 'needed' && <span className="chip sm followup">Follow up</span>}
+                    <StatusChip status={p.status} small />
+                    {p.followUp === 'needed' && p.status !== 'deceased' && <span className="chip sm followup">Follow up</span>}
                   </span>
                 </span>
                 <SectionBadge section={p.section} />
@@ -182,7 +188,7 @@ export function PersonDetail({ person: p, onClose }: { person: Person; onClose: 
         <AgeChip age={p.ageGroup} />
         <CategoryChip cat={p.category} showRegular />
         {p.section && <span className="chip">Section {p.section}</span>}
-        {p.status === 'inactive' && <span className="chip inactive">Inactive</span>}
+        <StatusChip status={p.status} />
       </div>
       {p.description && <p className="muted">{p.description}</p>}
       <dl className="facts">
@@ -191,8 +197,8 @@ export function PersonDetail({ person: p, onClose }: { person: Person; onClose: 
             <dt>Birthdate</dt>
             <dd>
               {fmtDate(p.birthdate)}
-              {age != null ? ` · age ${age}` : ''}
-              {grade ? ` · ${grade}` : ''}
+              {age != null && p.status !== 'deceased' ? ` · age ${age}` : ''}
+              {grade && p.status !== 'deceased' ? ` · ${grade}` : ''}
             </dd>
           </>
         )}
@@ -230,7 +236,7 @@ export function PersonDetail({ person: p, onClose }: { person: Person; onClose: 
             <dd>{fmtDate(p.firstVisit)}</dd>
           </>
         )}
-        {p.followUp && (
+        {p.followUp && p.status !== 'deceased' && (
           <>
             <dt>Follow-up</dt>
             <dd>
@@ -315,7 +321,8 @@ function FamilyList() {
             const mem = db.FamilyMembers.filter((m) => m.familyId === f.id)
               .map((m) => db.People.find((p) => p.id === m.personId))
               .filter((p): p is Person => !!p);
-            const pa = mem.find((p) => p.id === f.primaryAdultId);
+            const pa = familyPrimary(f, mem);
+            const living = mem.filter((p) => p.status !== 'deceased');
             return (
               <li key={f.id} className="person-row">
                 <button className="row-main" onClick={() => setEdit(f)}>
@@ -325,11 +332,11 @@ function FamilyList() {
                       {pa ? <span className="muted"> · {pa.firstName}</span> : null}
                     </span>
                     <span className="tags">
-                      {mem.length > 0 && mem.every((p) => p.status === 'inactive') && <span className="chip sm inactive">Inactive</span>}
-                      <span className="desc">{mem.map((p) => p.firstName || displayName(p)).join(', ') || 'No members'}</span>
+                      {mem.length > 0 && mem.every((p) => p.status !== 'active') && <StatusChip status={living.length ? 'inactive' : 'deceased'} small />}
+                      <span className="desc">{(living.length ? living : mem).map((p) => p.firstName || displayName(p)).join(', ') || 'No members'}</span>
                     </span>
                   </span>
-                  <span className="count-badge">{mem.length}</span>
+                  <span className="count-badge">{living.length}</span>
                 </button>
                 <button className="btn sm ghost row-edit" aria-label={`Edit ${f.name} family`} onClick={() => setEdit(f)}>
                   <Icon name="edit" size={18} />
@@ -358,17 +365,20 @@ export function FamilyForm({ family, onClose }: { family: Family; onClose: () =>
   const [adding, setAdding] = useState(false);
   const people = (ids: string[]) => ids.map((id) => db.People.find((p) => p.id === id)).filter((p): p is Person => !!p);
   const matches = q.trim() ? db.People.filter((p) => !members.includes(p.id) && matchesSearch(p, q)).slice(0, 8) : [];
-  const adults = people(members).filter((p) => p.ageGroup === 'adult');
+  const adults = people(members).filter((p) => p.ageGroup === 'adult' && p.status !== 'deceased');
+  const hasDeceased = people(members).some((p) => p.status === 'deceased');
+  const exceptDeceased = hasDeceased ? ' (Deceased members are left as they are.)' : '';
 
   const save = async () => {
     let name = f.name.trim();
     if (!name) name = people(members)[0]?.lastName || 'Family';
-    const primary = f.primaryAdultId && members.includes(f.primaryAdultId) ? f.primaryAdultId : adults[0]?.id ?? '';
+    const chosen = people(members).find((p) => p.id === f.primaryAdultId && p.status !== 'deceased');
+    const primary = chosen?.id ?? adults[0]?.id ?? '';
     // skip anyone deleted while this form was open
     const live = members.filter((id) => db.People.some((p) => p.id === id));
     await saveFamily({ ...f, name, primaryAdultId: live.includes(primary) ? primary : '' }, live);
     if (setAllCat || setAllStatus) {
-      const change = people(live).filter((p) => (setAllCat && p.category !== setAllCat) || (setAllStatus && p.status !== setAllStatus));
+      const change = people(live).filter((p) => p.status !== 'deceased' && ((setAllCat && p.category !== setAllCat) || (setAllStatus && p.status !== setAllStatus)));
       const catLabel = setAllCat ? CATEGORIES.find((c) => c.id === setAllCat)?.label ?? setAllCat : '';
       const what = [catLabel, setAllStatus === 'inactive' ? 'Inactive' : setAllStatus === 'active' ? 'Active' : ''].filter(Boolean).join(' and ');
       await savePeople(
@@ -426,8 +436,8 @@ export function FamilyForm({ family, onClose }: { family: Family; onClose: () =>
           {people(members).map((p) => (
             <li key={p.id}>
               <span>
-                {displayName(p)} <AgeChip age={p.ageGroup} small /> <CategoryChip cat={setAllCat || p.category} small showRegular />
-                {(setAllStatus || p.status) === 'inactive' && <span className="chip sm inactive">Inactive</span>}
+                {displayName(p)} <AgeChip age={p.ageGroup} small /> <CategoryChip cat={(p.status !== 'deceased' && setAllCat) || p.category} small showRegular />{' '}
+                <StatusChip status={(p.status !== 'deceased' && setAllStatus) || p.status} small />
               </span>
               <span className="member-actions">
                 <button className="btn sm ghost row-edit" aria-label={`Edit ${displayName(p)}`} onClick={() => setEditingMember(p)}>
@@ -475,7 +485,7 @@ export function FamilyForm({ family, onClose }: { family: Family; onClose: () =>
               </button>
             ))}
           </div>
-          {setAllCat && <span className="muted small">Everyone above will be set to this when you tap Save.</span>}
+          {setAllCat && <span className="muted small">Everyone above will be set to this when you tap Save.{exceptDeceased}</span>}
         </div>
       )}
       {members.length > 0 && (
@@ -493,9 +503,9 @@ export function FamilyForm({ family, onClose }: { family: Family; onClose: () =>
             </button>
           </div>
           {setAllStatus === 'inactive' && (
-            <span className="muted small">Everyone above will be hidden from check-in when you tap Save. Their attendance history is kept.</span>
+            <span className="muted small">Everyone above will be hidden from check-in when you tap Save. Their attendance history is kept.{exceptDeceased}</span>
           )}
-          {setAllStatus === 'active' && <span className="muted small">Everyone above will show on check-in again when you tap Save.</span>}
+          {setAllStatus === 'active' && <span className="muted small">Everyone above will show on check-in again when you tap Save.{exceptDeceased}</span>}
         </div>
       )}
       <label className="field">

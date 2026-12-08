@@ -19,7 +19,8 @@ export interface Person {
   notes: string;
   followUp: FollowUp;
   followUpNotes: string;
-  status: 'active' | 'inactive';
+  /** inactive = hidden from check-in but can come back; deceased = history only */
+  status: 'active' | 'inactive' | 'deceased';
   firstVisit: string;
   createdAt: string;
   updatedAt: string;

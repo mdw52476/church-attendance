@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { newPerson, useStore } from '../data/store';
 import { AGE_GROUPS, CATEGORIES, SECTIONS, type Person } from '../types';
 import { ageGroupFromBirthdate, gradeFromBirthdate } from '../logic/rules';
-import { displayName, uid } from '../util';
+import { displayName, familyPrimary, uid } from '../util';
 import { Confirm, Icon, Modal } from './ui';
 
 interface Props {
@@ -40,7 +40,8 @@ export function PersonForm({ person, defaults, title, onClose, onSaved }: Props)
   const famName = (id: string) => {
     const f = db.Families.find((x) => x.id === id);
     if (!f) return '';
-    const pa = db.People.find((x) => x.id === f.primaryAdultId);
+    const ids = new Set(db.FamilyMembers.filter((m) => m.familyId === id).map((m) => m.personId));
+    const pa = familyPrimary(f, db.People.filter((x) => ids.has(x.id)));
     return pa ? `${f.name} (${pa.firstName})` : f.name;
   };
 
@@ -50,7 +51,7 @@ export function PersonForm({ person, defaults, title, onClose, onSaved }: Props)
   const [applyToFamily, setApplyToFamily] = useState(false);
   const familyOthers = useMemo(() => {
     const ids = new Set(db.FamilyMembers.filter((m) => famIds.includes(m.familyId) && m.personId !== p.id).map((m) => m.personId));
-    return db.People.filter((x) => ids.has(x.id));
+    return db.People.filter((x) => ids.has(x.id) && x.status !== 'deceased');
   }, [db.FamilyMembers, db.People, famIds, p.id]);
   const othersToChange = familyOthers.filter((x) => x.category !== p.category);
   const categoryLabelText = CATEGORIES.find((c) => c.id === p.category)?.label ?? p.category;
@@ -287,9 +288,26 @@ export function PersonForm({ person, defaults, title, onClose, onSaved }: Props)
             <span>Notes</span>
             <textarea rows={2} value={p.notes} onChange={(e) => set('notes', e.target.value)} />
           </label>
-          <label className="check-line">
-            <input type="checkbox" checked={p.status === 'inactive'} onChange={(e) => set('status', e.target.checked ? 'inactive' : 'active')} /> Inactive (hide from check-in, keep history)
-          </label>
+          <div className="field">
+            <span>Status</span>
+            <div className="pill-row">
+              {(
+                [
+                  ['active', 'Active'],
+                  ['inactive', 'Inactive'],
+                  ['deceased', 'Deceased'],
+                ] as const
+              ).map(([v, l]) => (
+                <button key={v} type="button" className={`pill ${p.status === v ? 'on' : ''}`} onClick={() => set('status', v)}>
+                  {l}
+                </button>
+              ))}
+            </div>
+            {p.status === 'inactive' && <span className="muted small">Hidden from check-in, but a search there can bring them back. History is kept.</span>}
+            {p.status === 'deceased' && (
+              <span className="muted small">Left out of check-in, check-in searches, follow-up, the absent report and family-wide changes. History is kept.</span>
+            )}
+          </div>
         </>
       )}
 
@@ -298,7 +316,7 @@ export function PersonForm({ person, defaults, title, onClose, onSaved }: Props)
           title="Delete person?"
           message={
             <>
-              This permanently removes <b>{displayName(p)}</b> and all of their attendance records. To keep their history, mark them <b>Inactive</b> instead.
+              This permanently removes <b>{displayName(p)}</b> and all of their attendance records. To keep their history, set their status to <b>Inactive</b> or <b>Deceased</b> instead.
             </>
           }
           onClose={() => setConfirmDel(false)}

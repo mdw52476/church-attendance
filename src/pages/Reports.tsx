@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useStore } from '../data/store';
 import { AGE_GROUPS, CATEGORIES, SECTIONS, type AgeGroup, type Person } from '../types';
 import { addDays, addMonths, displayName, downloadFile, fmtDate, matchesSearch, pct, sortKey, toCsv, todayStr } from '../util';
-import { AgeChip, CategoryChip, Empty, FilterChip, Icon, SearchBox, Segmented } from '../components/ui';
+import { AgeChip, CategoryChip, Empty, FilterChip, Icon, SearchBox, Segmented, StatusChip } from '../components/ui';
 import { BarChart, Meter } from '../components/BarChart';
 import { absentees, attendanceByEvent, filterEvents, monthKey, personStats, summarize } from '../logic/stats';
 import { PersonDetail } from './People';
@@ -434,6 +434,7 @@ function PeopleReport({ events }: { events: ReturnType<typeof filterEvents> }) {
                   <div className="tags">
                     <AgeChip age={s.person.ageGroup} small />
                     <CategoryChip cat={s.person.category} small />
+                    <StatusChip status={s.person.status} small />
                   </div>
                 </td>
                 <td className="num">
@@ -534,7 +535,7 @@ function FollowUp() {
   const [detail, setDetail] = useState<Person | null>(null);
   const list = useMemo(
     () =>
-      db.People.filter((p) => (show === 'open' ? p.followUp === 'needed' || p.followUp === 'contacted' : p.followUp === 'done')).sort(
+      db.People.filter((p) => p.status !== 'deceased' && (show === 'open' ? p.followUp === 'needed' || p.followUp === 'contacted' : p.followUp === 'done')).sort(
         (a, b) => (a.followUp === b.followUp ? (b.firstVisit || b.createdAt).localeCompare(a.firstVisit || a.createdAt) : a.followUp === 'needed' ? -1 : 1),
       ),
     [db.People, show],
@@ -556,7 +557,7 @@ function FollowUp() {
           value={show}
           onChange={setShow}
           options={[
-            { id: 'open', label: `To do (${db.People.filter((p) => p.followUp === 'needed' || p.followUp === 'contacted').length})` },
+            { id: 'open', label: `To do (${db.People.filter((p) => p.status !== 'deceased' && (p.followUp === 'needed' || p.followUp === 'contacted')).length})` },
             { id: 'done', label: 'Done' },
           ]}
         />

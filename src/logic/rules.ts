@@ -88,6 +88,7 @@ export function applyAutoRules(people: Person[], events: ChurchEvent[], attendan
   }
   const changed: Person[] = [];
   for (const p of people) {
+    if (p.status === 'deceased') continue;
     const dates = [...(visits.get(p.id) ?? [])].sort();
     let next = p;
     const firstVisit = dates[0] && (!p.firstVisit || dates[0] < p.firstVisit) ? dates[0] : p.firstVisit;
