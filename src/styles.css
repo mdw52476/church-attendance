@@ -1513,6 +1513,536 @@ details summary {
 .print-only {
   display: none;
 }
+/* ---------- FC Hub part switcher (header) ---------- */
+.part-switch {
+  position: relative;
+  min-width: 0;
+}
+.part-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+.part-btn:hover,
+.part-btn[aria-expanded='true'] {
+  background: rgba(255, 255, 255, 0.14);
+}
+.part-btn .part-name {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.part-btn .caret {
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+.part-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 40;
+  min-width: 200px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+.part-menu button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.part-menu button:hover {
+  background: var(--surface-2);
+}
+.part-menu button.on {
+  color: var(--brand-2);
+  background: var(--brand-soft);
+}
+
+/* ---------- Staff Meetings ---------- */
+.staff-page .page-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.staff-page .page-head h1 {
+  margin-bottom: 0;
+}
+.staff-page .page-head > div {
+  min-width: 0;
+}
+.date-pick {
+  width: auto !important;
+  flex: none;
+  padding: 8px 10px;
+  border: 1.5px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.banner.subtle {
+  background: var(--brand-soft);
+  color: var(--text);
+  border-radius: var(--radius);
+  margin-bottom: 12px;
+}
+.agenda-section {
+  padding: 0;
+}
+.agenda-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 10px;
+}
+.agenda-toggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.agenda-toggle h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.agenda-toggle .chev {
+  display: inline-flex;
+  transition: transform 0.15s;
+  color: var(--muted);
+}
+.agenda-section.open .chev {
+  transform: rotate(90deg);
+}
+.agenda-body {
+  padding: 0 14px 16px;
+}
+h4.sub {
+  margin: 18px 0 8px;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.agenda-body > h4.sub:first-child {
+  margin-top: 0;
+}
+.autotext {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.45;
+  resize: none;
+  overflow: hidden;
+}
+.autotext:focus,
+.cell-input:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: -1px;
+  border-color: transparent;
+}
+.prev-notes {
+  margin-top: 6px;
+  font-size: 0.9rem;
+}
+.prev-notes summary,
+.done-list summary {
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: 0.88rem;
+  padding: 6px 0;
+}
+.pre {
+  white-space: pre-wrap;
+  margin: 4px 0;
+  color: var(--text-2);
+}
+.inline-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.inline-add input {
+  width: auto !important;
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1.5px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.inline-add input[type='date'] {
+  flex: 0 1 160px;
+}
+
+/* prayer */
+.prayer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.prayer-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.prayer-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.prayer-list.answered .prayer-main {
+  cursor: default;
+}
+
+/* recap */
+.recap-head {
+  margin: 0 0 10px;
+}
+.recap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+.recap-grid h5 {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+}
+.recap-grid ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.recap-grid li {
+  padding: 2px 0;
+}
+
+/* attendance tables */
+.att-table .table th:first-child {
+  text-align: left;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.att-table tr.strong th,
+.att-table tr.strong td {
+  font-weight: 700;
+}
+.att-table thead th {
+  white-space: nowrap;
+}
+
+/* schedule */
+.schedule-wrap {
+  margin: 0 -14px;
+  padding: 0 14px;
+}
+.table.schedule {
+  min-width: 980px;
+}
+.table.schedule td {
+  padding: 2px;
+}
+.table.schedule th {
+  white-space: nowrap;
+}
+.sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.cell-input {
+  width: 100% !important;
+  min-width: 80px;
+  padding: 8px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+}
+.cell-input:hover {
+  border-color: var(--line-2);
+}
+.date-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.date-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.date-list li.past {
+  opacity: 0.55;
+}
+.cell-input.grow {
+  flex: 1;
+  background: transparent;
+  font-size: 1rem;
+}
+
+/* tasks */
+.task-group + .task-group {
+  margin-top: 14px;
+}
+.task-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid var(--line);
+  padding-bottom: 4px;
+}
+.task-group-head h4 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+.sub-group h5 {
+  margin: 10px 0 0;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+.task-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.task-row.done .task-title {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.task-row .box {
+  width: 26px;
+  height: 26px;
+  background: var(--surface);
+  color: #fff;
+  cursor: pointer;
+}
+.task-row .box.on {
+  background: var(--check);
+}
+.star {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  background: none;
+  font-size: 1.2rem;
+  line-height: 1;
+  color: var(--line-2);
+  cursor: pointer;
+}
+.star.on {
+  color: #e0a100;
+}
+.task-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.task-title {
+  font-weight: 600;
+}
+.task-notes {
+  color: var(--text-2);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  font-size: 0.8rem;
+}
+.who-chip {
+  background: var(--surface-2);
+  color: var(--text-2);
+  border: 1px solid var(--line);
+}
+.who-chip.staff {
+  background: var(--brand-soft);
+  color: var(--brand-2);
+  border-color: transparent;
+}
+.due {
+  color: var(--text-2);
+}
+.due.overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
+.status-pill {
+  flex: none;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 0;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--adult-soft);
+  color: var(--adult-ink);
+}
+.status-pill.in_progress {
+  background: var(--returning-soft);
+  color: var(--returning-ink);
+}
+.status-pill.done {
+  background: var(--check-bg);
+  color: var(--ok);
+}
+.done-list {
+  margin-top: 12px;
+}
+.pill.add {
+  border-style: dashed;
+  color: var(--text-2);
+}
+.assignee-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.assignee-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.chip.ministry {
+  background: var(--prek-soft);
+  color: var(--prek-ink);
+}
+.chip.person {
+  background: var(--kids-soft);
+  color: var(--kids-ink);
+}
+.meeting-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.meeting-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.meeting-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.meeting-text .muted {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media print {
+  .agenda-section {
+    break-inside: auto;
+  }
+  .autotext {
+    border: 0;
+    padding: 0;
+    min-height: 0;
+  }
+  .cell-input {
+    background: none;
+  }
+  .table.schedule {
+    min-width: 0;
+    font-size: 0.75rem;
+  }
+}
+
 @media print {
   :root {
     --bg: #fff;

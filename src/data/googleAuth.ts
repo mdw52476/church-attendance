@@ -84,6 +84,7 @@ async function serverToken(): Promise<string | null> {
   setEmail(j.name);
   try {
     localStorage.setItem('ca.account', j.account || '');
+    localStorage.setItem('ca.role', j.role === 'staff' ? 'staff' : 'volunteer');
   } catch {
     /* ignore */
   }
@@ -96,6 +97,16 @@ export function getServiceAccount() {
     return localStorage.getItem('ca.account') || '';
   } catch {
     return '';
+  }
+}
+
+/** Staff can open Staff Meetings. Live site: signed in with the staff passcode. On your own computer (Google sign-in): yes. */
+export function isStaff() {
+  if (mode !== 'server') return true;
+  try {
+    return localStorage.getItem('ca.role') === 'staff';
+  } catch {
+    return false;
   }
 }
 
@@ -247,6 +258,7 @@ export async function signOut() {
   try {
     localStorage.removeItem(LS_EMAIL);
     localStorage.removeItem('ca.account');
+    localStorage.removeItem('ca.role');
   } catch {
     /* ignore */
   }

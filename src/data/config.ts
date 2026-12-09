@@ -6,11 +6,13 @@ export interface AppConfig {
   spreadsheetId: string;
   churchName: string;
   shortName: string;
+  /** Google Sheet for Staff Meetings (kept apart from the attendance sheet). */
+  staffSpreadsheetId: string;
 }
 
 const LS_KEY = 'ca.config';
 
-let fileConfig: AppConfig = { googleClientId: '', spreadsheetId: '', churchName: 'Church Attendance', shortName: '' };
+let fileConfig: AppConfig = { googleClientId: '', spreadsheetId: '', churchName: 'Church Attendance', shortName: '', staffSpreadsheetId: '' };
 
 export async function loadConfig(): Promise<AppConfig> {
   try {
@@ -30,7 +32,7 @@ export function getConfig(): AppConfig {
     /* ignore */
   }
   const pick = (k: keyof AppConfig) => (local[k] && String(local[k]).trim()) || fileConfig[k];
-  return { googleClientId: pick('googleClientId'), spreadsheetId: pick('spreadsheetId'), churchName: pick('churchName'), shortName: pick('shortName') };
+  return { googleClientId: pick('googleClientId'), spreadsheetId: pick('spreadsheetId'), churchName: pick('churchName'), shortName: pick('shortName'), staffSpreadsheetId: pick('staffSpreadsheetId') };
 }
 
 export function saveLocalConfig(c: Partial<AppConfig>) {

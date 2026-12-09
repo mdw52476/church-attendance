@@ -8,10 +8,16 @@
 //   • /api/auth/token hands a signed-in device a short-lived (1 hour) Google access token for the
 //     service account, so the app can read/write the sheet directly.
 //   • Changing APP_PASSCODE signs everyone out (their cookie no longer matches).
+//   • Staff (Matt, Brandon, Kaleigh) sign in the same way with the staff passcode instead. That also
+//     opens the Staff Meetings part of FC Hub. Changing STAFF_PASSCODE signs out staff devices only.
 //
 // Env vars (Vercel → Project → Settings → Environment Variables):
 //   GOOGLE_SERVICE_ACCOUNT_JSON  the service account's JSON key file contents (Sensitive)
 //   APP_PASSCODE                 the church passcode volunteers type to sign in (Sensitive)
+//   STAFF_PASSCODE               the staff passcode (opens Attendance + Staff Meetings) (Sensitive)
+//   GOOGLE_STAFF_SERVICE_ACCOUNT_JSON  optional: a second service account used only by staff devices.
+//                                If set, share the staff sheet with ONLY this account (and the attendance
+//                                sheet with both) so volunteer devices can't reach staff data at all.
 //   SESSION_SECRET               optional extra key material for cookie encryption
 
 import crypto from 'node:crypto';
@@ -20,8 +26,8 @@ export const SESSION_COOKIE = 'ca_session';
 const COOKIE_AGE = 400 * 24 * 3600; // browsers cap cookies at ~400 days
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 
-export function serviceAccount() {
-  const raw = (process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '').trim();
+export function serviceAccount(which = 'main') {
+  const raw = ((which === 'staff' && process.env.GOOGLE_STAFF_SERVICE_ACCOUNT_JSON) || process.env.GOOGLE_SERVICE_ACCOUNT_JSON || '').trim();
   if (!raw) return null;
   try {
     const text = raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8');
@@ -32,7 +38,7 @@ export function serviceAccount() {
   }
 }
 
-const passcode = () => (process.env.APP_PASSCODE || '').trim();
+const passcode = (role = 'volunteer') => ((role === 'staff' ? process.env.STAFF_PASSCODE : process.env.APP_PASSCODE) || '').trim();
 
 export function configured() {
   return !!(serviceAccount() && passcode());
@@ -47,14 +53,21 @@ function key() {
 }
 
 /** Short fingerprint of the current passcode; stored in the cookie so changing the passcode signs everyone out. */
-export function passcodeVersion() {
-  return crypto.createHash('sha256').update('pv:' + passcode()).digest('hex').slice(0, 16);
+export function passcodeVersion(role = 'volunteer') {
+  return crypto.createHash('sha256').update((role === 'staff' ? 'spv:' : 'pv:') + passcode(role)).digest('hex').slice(0, 16);
 }
 
-export function passcodeMatches(attempt) {
+function sameSecret(attempt, secret) {
   const a = crypto.createHash('sha256').update(String(attempt || '').trim()).digest();
-  const b = crypto.createHash('sha256').update(passcode()).digest();
-  return crypto.timingSafeEqual(a, b) && passcode() !== '';
+  const b = crypto.createHash('sha256').update(secret).digest();
+  return crypto.timingSafeEqual(a, b) && secret !== '';
+}
+
+/** 'staff', 'volunteer', or null for a wrong passcode. */
+export function passcodeRole(attempt) {
+  if (sameSecret(attempt, passcode('staff'))) return 'staff';
+  if (sameSecret(attempt, passcode('volunteer'))) return 'volunteer';
+  return null;
 }
 
 export function seal(obj) {
@@ -91,8 +104,10 @@ export function setCookie(res, name, value, maxAge = COOKIE_AGE) {
 /** The signed-in volunteer, or null. */
 export function currentSession(req) {
   const s = unseal(readCookie(req, SESSION_COOKIE));
-  if (!s || !s.name || s.pv !== passcodeVersion()) return null;
-  return s;
+  if (!s || !s.name) return null;
+  const role = s.role === 'staff' ? 'staff' : 'volunteer';
+  if (s.pv !== passcodeVersion(role)) return null;
+  return { ...s, role };
 }
 
 export function json(res, status, body) {
@@ -121,11 +136,12 @@ export async function readJsonBody(req) {
 }
 
 // ---- service-account access token (cached per server instance) ----
-let cached = null; // { token, exp }
+const cached = {}; // which -> { token, exp }
 
-export async function serviceToken() {
-  if (cached && cached.exp - 120 > Date.now() / 1000) return cached;
-  const sa = serviceAccount();
+export async function serviceToken(which = 'main') {
+  const c = cached[which];
+  if (c && c.exp - 120 > Date.now() / 1000) return c;
+  const sa = serviceAccount(which);
   const now = Math.floor(Date.now() / 1000);
   const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const unsigned = `${enc({ alg: 'RS256', typ: 'JWT' })}.${enc({ iss: sa.client_email, scope: SCOPE, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 })}`;
@@ -137,6 +153,6 @@ export async function serviceToken() {
   });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.error_description || body.error || 'service account token failed');
-  cached = { token: body.access_token, exp: now + Number(body.expires_in || 3600) };
-  return cached;
+  cached[which] = { token: body.access_token, exp: now + Number(body.expires_in || 3600) };
+  return cached[which];
 }

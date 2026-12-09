@@ -72,6 +72,22 @@ the new passcode. The service account is free and never expires.
 When you run the app on your own computer (`npm run dev`), there's no server, so it falls back to
 personal Google sign-in with the Client ID below.
 
+## 3c. Staff Meetings (staff only)
+
+FC Hub has a second part, **Staff Meetings**, for Matt, Brandon and Kaleigh. Switch parts with the
+dropdown next to "FC Hub" in the header. Only people signed in with the staff passcode see it.
+
+1. The staff data lives in its own Google Sheet (`staffSpreadsheetId` in `public/config.json`).
+   Share that sheet with the service account's email as **Editor**, the same way as the attendance
+   sheet. The app adds its tabs (Meetings, Prayer, Tasks, Assignees, Schedule, Dates) by itself.
+2. In Vercel → Settings → Environment Variables add `STAFF_PASSCODE` (mark it Sensitive), then
+   redeploy. Staff sign in with their name + this passcode. It opens both Attendance and Staff
+   Meetings. Changing it signs out staff devices only.
+3. Optional, for a hard wall between volunteers and staff data: create a second service account,
+   put its JSON key in `GOOGLE_STAFF_SERVICE_ACCOUNT_JSON`, share the **attendance** sheet with both
+   accounts and the **staff** sheet with the second account only. Without this, volunteers never see
+   Staff Meetings in the app, but the app's Google account can technically reach both sheets.
+
 ## 4. Connect the app to your sheet
 
 Edit `public/config.json`:

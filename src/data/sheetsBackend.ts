@@ -1,6 +1,6 @@
 import type { Backend } from './backend';
 import { AuthError, clearToken, getEmail, getServiceAccount, getToken, isServerMode } from './googleAuth';
-import { SCHEMA, TABLES, type RawRow, type TableName } from './schema';
+import { SCHEMA, type FieldType, type RawRow } from './schema';
 
 const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 
@@ -24,12 +24,21 @@ function colLetter(n: number) {
 
 const q = (t: string) => `'${t.replace(/'/g, "''")}'`;
 
+type TableName = string;
+
+/** One Google Sheet used as a small database: each tab is a table, row 1 is the header. */
 export class SheetsBackend implements Backend {
   kind = 'sheets' as const;
   private headers: Partial<Record<TableName, string[]>> = {};
   private sheetIds: Partial<Record<TableName, number>> = {};
+  private tables: string[];
 
-  constructor(private spreadsheetId: string) {}
+  constructor(
+    private spreadsheetId: string,
+    private schema: Record<string, Record<string, FieldType>> = SCHEMA,
+  ) {
+    this.tables = Object.keys(schema);
+  }
 
   userEmail() {
     return getEmail();
@@ -76,7 +85,7 @@ export class SheetsBackend implements Backend {
   async init() {
     const meta = await this.call('?fields=sheets.properties(sheetId,title)');
     const existing = new Map<string, number>(meta.sheets.map((s: any) => [s.properties.title, s.properties.sheetId]));
-    const missing = TABLES.filter((t) => !existing.has(t));
+    const missing = this.tables.filter((t) => !existing.has(t));
     if (missing.length) {
       const r = await this.call(':batchUpdate', {
         method: 'POST',
@@ -86,15 +95,15 @@ export class SheetsBackend implements Backend {
       });
       for (const rep of r.replies) existing.set(rep.addSheet.properties.title, rep.addSheet.properties.sheetId);
     }
-    for (const t of TABLES) this.sheetIds[t] = existing.get(t);
+    for (const t of this.tables) this.sheetIds[t] = existing.get(t);
 
     // Read header rows and add any missing columns
-    const hdr = await this.call(`/values:batchGet?${TABLES.map((t) => 'ranges=' + encodeURIComponent(`${q(t)}!1:1`)).join('&')}`);
+    const hdr = await this.call(`/values:batchGet?${this.tables.map((t) => 'ranges=' + encodeURIComponent(`${q(t)}!1:1`)).join('&')}`);
     const updates: { range: string; values: string[][] }[] = [];
     hdr.valueRanges.forEach((vr: any, i: number) => {
-      const t = TABLES[i];
+      const t = this.tables[i];
       const have: string[] = (vr.values?.[0] || []).map((h: string) => String(h).trim());
-      const want = Object.keys(SCHEMA[t]);
+      const want = Object.keys(this.schema[t]);
       const merged = [...have];
       for (const c of want) if (!merged.includes(c)) merged.push(c);
       this.headers[t] = merged;
@@ -109,10 +118,10 @@ export class SheetsBackend implements Backend {
   }
 
   async loadAll() {
-    const r = await this.call(`/values:batchGet?valueRenderOption=FORMATTED_VALUE&${TABLES.map((t) => 'ranges=' + encodeURIComponent(q(t))).join('&')}`);
-    const out = {} as Record<TableName, RawRow[]>;
+    const r = await this.call(`/values:batchGet?valueRenderOption=FORMATTED_VALUE&${this.tables.map((t) => 'ranges=' + encodeURIComponent(q(t))).join('&')}`);
+    const out = {} as Record<string, RawRow[]>;
     r.valueRanges.forEach((vr: any, i: number) => {
-      const t = TABLES[i];
+      const t = this.tables[i];
       const rows: string[][] = vr.values || [];
       const header = (rows[0] || this.headers[t] || []).map((h) => String(h).trim());
       this.headers[t] = header;
@@ -167,6 +176,19 @@ export class SheetsBackend implements Backend {
         body: JSON.stringify({ values: appends }),
       });
     }
+  }
+
+  /** Writes only the given columns of one row (so two people editing different fields don't overwrite each other). Appends the whole row if it's new. */
+  async patch(table: TableName, row: RawRow, fields: string[]) {
+    const map = await this.rowMap(table);
+    const n = map.get(row.id);
+    if (!n) return this.upsert(table, [row]);
+    const header = this.headers[table]!;
+    const data = fields
+      .filter((f) => header.includes(f))
+      .map((f) => ({ range: `${q(table)}!${colLetter(header.indexOf(f))}${n}`, values: [[row[f] ?? '']] }));
+    if (!data.length) return;
+    await this.call('/values:batchUpdate', { method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data }) });
   }
 
   async remove(table: TableName, ids: string[]) {
