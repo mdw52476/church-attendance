@@ -114,9 +114,17 @@ export function Reports() {
   );
 }
 
-function Overview({ events }: { events: ReturnType<typeof filterEvents> }) {
+/** The Totals report. Staff Meetings reuses it: `prevEvents` adds "vs. before" to the numbers,
+ *  and `compact` leaves out the By section and Events tables. */
+export function Overview({ events, prevEvents, compact }: { events: ReturnType<typeof filterEvents>; prevEvents?: ReturnType<typeof filterEvents>; compact?: boolean }) {
   const { db } = useStore();
   const s = useMemo(() => summarize(db, events), [db, events]);
+  const p = useMemo(() => (prevEvents ? summarize(db, prevEvents) : null), [db, prevEvents]);
+  const delta = (now: number, before: number | undefined) => {
+    if (!p || before === undefined || !p.events) return null;
+    const d = Math.round(now) - Math.round(before);
+    return <em className={`delta ${d > 0 ? 'up' : d < 0 ? 'down' : ''}`}>{d > 0 ? `▲ ${d}` : d < 0 ? `▼ ${-d}` : 'no change'} vs. before</em>;
+  };
   const byEv = useMemo(() => attendanceByEvent(db), [db]);
   const typeName = (id: string) => db.EventTypes.find((t) => t.id === id)?.name ?? '';
 
@@ -187,10 +195,12 @@ function Overview({ events }: { events: ReturnType<typeof filterEvents> }) {
         <div className="kpi">
           <b>{s.total.toLocaleString()}</b>
           <span>Total attendance</span>
+          {delta(s.total, p?.total)}
         </div>
         <div className="kpi">
           <b>{Math.round(s.avg)}</b>
           <span>Average per event</span>
+          {delta(s.avg, p?.avg)}
         </div>
         <div className="kpi">
           <b>{s.events}</b>
@@ -199,10 +209,12 @@ function Overview({ events }: { events: ReturnType<typeof filterEvents> }) {
         <div className="kpi">
           <b>{s.unique}</b>
           <span>Different people</span>
+          {delta(s.unique, p?.unique)}
         </div>
         <div className="kpi">
           <b>{s.newGuests}</b>
           <span>First-time guests</span>
+          {delta(s.newGuests, p?.newGuests)}
         </div>
         <div className="kpi">
           <b>{s.anon}</b>
@@ -251,6 +263,7 @@ function Overview({ events }: { events: ReturnType<typeof filterEvents> }) {
             total={s.named}
           />
         </div>
+        {!compact && (
         <div className="card">
           <h3>By section</h3>
           <BreakdownTable
@@ -262,8 +275,10 @@ function Overview({ events }: { events: ReturnType<typeof filterEvents> }) {
             total={s.named}
           />
         </div>
+        )}
       </div>
 
+      {!compact && (
       <div className="card">
         <div className="card-head">
           <h3>Events</h3>
@@ -309,6 +324,7 @@ function Overview({ events }: { events: ReturnType<typeof filterEvents> }) {
           </table>
         </div>
       </div>
+      )}
     </>
   );
 }
@@ -531,7 +547,7 @@ function Absentees({ typeIds }: { typeIds: string[] }) {
   );
 }
 
-function FollowUp() {
+export function FollowUp() {
   const { db, updateFollowUp } = useStore();
   const [show, setShow] = useState<'open' | 'done'>('open');
   const [detail, setDetail] = useState<Person | null>(null);

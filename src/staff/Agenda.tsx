@@ -8,9 +8,10 @@ import { AutoText, CellInput, Section } from './parts';
 import { TaskBoard } from './Tasks';
 import { SCHEDULE_COLS, STAFF, blankMeeting, splitNames, type DateItem, type Meeting, type Prayer, type ScheduleRow } from './schema';
 import { buildMinutes, duration, minutesText, parseMinutes, timeRange, type Minutes } from './minutes';
-import { absentees, attendanceByEvent } from '../logic/stats';
-import { Empty, Icon, Modal, Segmented } from '../components/ui';
-import { addDays, displayName, fmtDate, nowIso, parseDate, todayStr, uid } from '../util';
+import { absentees, attendanceByEvent, filterEvents } from '../logic/stats';
+import { FollowUp, Overview } from '../pages/Reports';
+import { Empty, FilterChip, Icon, Modal, Segmented } from '../components/ui';
+import { addDays, addMonths, displayName, fmtDate, nowIso, parseDate, todayStr, uid } from '../util';
 import type { Attendance, ChurchEvent, DB } from '../types';
 
 const md = (d: string) => fmtDate(d, { month: 'numeric', day: 'numeric' });
@@ -78,7 +79,12 @@ export function AgendaPage({ date, onNavigate }: { date: string; onNavigate: (p:
           Reports
         </button>
       ),
-      body: <AttendanceTables date={date} />,
+      body: (
+        <>
+          <AttendanceTables date={date} />
+          <AttendanceReports date={date} />
+        </>
+      ),
     },
     {
       id: 'upcoming',
@@ -662,6 +668,61 @@ function AttendanceTables({ date }: { date: string }) {
         />
       )}
       {midweek.length > 0 && <AttTable title="Mid-week gatherings" cols={midweek} label={(c) => md(c.ev.date)} rows={[{ name: 'Total', f: total, strong: true }]} />}
+    </div>
+  );
+}
+
+/** Charts, summary numbers, breakdowns and the follow-up list from the Reports page, for the period
+ *  ending on the meeting date. The numbers compare with the same length of time just before. */
+function AttendanceReports({ date }: { date: string }) {
+  const { db } = useStore();
+  const [range, setRange] = useState<string>(() => localStorage.getItem('ca.staffRange') || '3m');
+  const [which, setWhich] = useState<'sunday' | 'all'>(() => (localStorage.getItem('ca.staffWhich') === 'all' ? 'all' : 'sunday'));
+  const pickRange = (r: string) => {
+    setRange(r);
+    localStorage.setItem('ca.staffRange', r);
+  };
+  const pickWhich = (w: 'sunday' | 'all') => {
+    setWhich(w);
+    localStorage.setItem('ca.staffWhich', w);
+  };
+  const back = (d: string, r: string, n = 1) => (r === '4w' ? addDays(d, -28 * n) : addMonths(d, -Number(r.replace('m', '')) * n));
+  const from = addDays(back(date, range), 1);
+  const prevFrom = addDays(back(date, range, 2), 1);
+  const typeIds = which === 'sunday' ? sundayIds(db) : [];
+  const events = useMemo(() => filterEvents(db, { from, to: date, typeIds }), [db, from, date, which]); // eslint-disable-line react-hooks/exhaustive-deps
+  const prev = useMemo(() => filterEvents(db, { from: prevFrom, to: addDays(from, -1), typeIds }), [db, prevFrom, from, which]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="staff-reports">
+      <h4 className="sub">Reports</h4>
+      <div className="chip-scroll wrap no-print">
+        {(
+          [
+            ['4w', '4 weeks'],
+            ['3m', '3 months'],
+            ['6m', '6 months'],
+            ['12m', '12 months'],
+          ] as const
+        ).map(([id, l]) => (
+          <FilterChip key={id} on={range === id} onClick={() => pickRange(id)}>
+            {l}
+          </FilterChip>
+        ))}
+        <span className="chip-gap" />
+        <FilterChip on={which === 'sunday'} onClick={() => pickWhich('sunday')}>
+          Sundays
+        </FilterChip>
+        <FilterChip on={which === 'all'} onClick={() => pickWhich('all')}>
+          All events
+        </FilterChip>
+      </div>
+      <p className="muted small">
+        {fmtDate(from)} – {fmtDate(date)} · compared with {fmtDate(prevFrom)} – {fmtDate(addDays(from, -1))}
+      </p>
+      {events.length ? <Overview events={events} prevEvents={prev} compact /> : <Empty>No events in this period.</Empty>}
+      <h4 className="sub">Follow-up</h4>
+      <FollowUp />
     </div>
   );
 }

@@ -2155,6 +2155,26 @@ h4.sub {
 .minutes .pre {
   color: var(--text);
 }
+/* reports inside the staff agenda */
+.staff-reports .card {
+  box-shadow: none;
+  border: 1px solid var(--line);
+}
+.staff-reports .chip-gap {
+  width: 10px;
+}
+.kpi .delta {
+  display: block;
+  font-style: normal;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.kpi .delta.up {
+  color: var(--ok);
+}
+.kpi .delta.down {
+  color: var(--danger);
+}
 @media print {
   .agenda-section {
     break-inside: auto;
