@@ -34,7 +34,7 @@ function PeopleList() {
   const [ageF, setAgeF] = useState<AgeGroup[]>([]);
   const [catF, setCatF] = useState<Category[]>([]);
   const [secF, setSecF] = useState<string[]>([]);
-  const [statusF, setStatusF] = useState<Person['status']>('active');
+  const [statusF, setStatusF] = useState<Person['status'] | 'all'>('active');
   const anyDeceased = db.People.some((p) => p.status === 'deceased');
   const [detail, setDetail] = useState<Person | null>(null);
   const [editing, setEditing] = useState<Person | null>(null);
@@ -42,8 +42,8 @@ function PeopleList() {
 
   const list = useMemo(
     () =>
-      // normal list = active people; the status filters switch to only inactive or only deceased
-      db.People.filter((p) => p.status === statusF)
+      // normal list = active people; the status filters switch to all (active + inactive), only inactive, or only deceased
+      db.People.filter((p) => (statusF === 'all' ? p.status !== 'deceased' : p.status === statusF))
         .filter((p) => matchesSearch(p, q))
         .filter((p) => !ageF.length || ageF.includes(p.ageGroup))
         .filter((p) => !catF.length || catF.includes(p.category))
@@ -89,6 +89,9 @@ function PeopleList() {
               Sec {s}
             </FilterChip>
           ))}
+          <FilterChip on={statusF === 'all'} onClick={() => setStatusF((x) => (x === 'all' ? 'active' : 'all'))}>
+            All (incl. inactive)
+          </FilterChip>
           <FilterChip on={statusF === 'inactive'} onClick={() => setStatusF((x) => (x === 'inactive' ? 'active' : 'inactive'))}>
             Inactive only
           </FilterChip>
