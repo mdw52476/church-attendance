@@ -1902,6 +1902,7 @@ h4.sub {
 .task-main {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -1917,11 +1918,17 @@ h4.sub {
   font-weight: 600;
 }
 .task-notes {
+  /* two lines then "…"; block-level clamp so Safari clips inside the button too */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  max-width: 100%;
   color: var(--text-2);
   font-size: 0.85rem;
-  white-space: nowrap;
+  white-space: normal;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .task-meta {
   display: flex;
