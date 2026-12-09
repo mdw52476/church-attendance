@@ -1,6 +1,8 @@
 // Meeting minutes: a snapshot taken when someone taps End meeting, so later edits to tasks don't
 // rewrite what happened in the meeting.
-import { STAFF, SCHEDULE_COLS, TASK_STATUS, splitNames, type Meeting, type StaffDB } from './schema';
+import { STAFF, TASK_STATUS, splitNames, type Meeting, type StaffDB } from './schema';
+import type { SchedDB } from '../sched/schema';
+import { label } from '../sched/logic';
 import { fmtDate } from '../util';
 
 export interface Minutes {
@@ -19,7 +21,8 @@ const who = (s: string) =>
 
 const inWindow = (t: string, from: string, to: string) => !!t && t >= from && t <= to;
 
-export function buildMinutes(db: StaffDB, m: Meeting, endIso: string): Minutes {
+/** Schedule lines are the Scheduler spots changed during the meeting (by anyone, coordinators included). */
+export function buildMinutes(db: StaffDB, sched: SchedDB | null, m: Meeting, endIso: string): Minutes {
   const from = m.startedAt || m.date;
   const added = db.Tasks.filter((t) => inWindow(t.createdAt, from, endIso));
   const done = db.Tasks.filter((t) => t.status === 'done' && inWindow(t.doneAt, from, endIso));
@@ -34,14 +37,7 @@ export function buildMinutes(db: StaffDB, m: Meeting, endIso: string): Minutes {
       who: who(t.assignees),
       status: TASK_STATUS.find((s) => s.id === t.status)?.label ?? t.status,
     })),
-    schedule: db.Schedule.filter((r) => inWindow(r.updatedAt, from, endIso))
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .map((r) => ({
-        date: r.date,
-        filled: SCHEDULE_COLS.filter((c) => r[c.id])
-          .map((c) => `${c.label}: ${r[c.id]}`)
-          .join(' · '),
-      })),
+    schedule: sched ? scheduleChanges(sched, from, endIso) : [],
   };
 }
 
@@ -97,4 +93,14 @@ export function minutesText(m: Meeting, x: Minutes | null): string {
   }
   para('Other notes', m.notes);
   return out.join('\n');
+}
+
+function scheduleChanges(sched: SchedDB, from: string, to: string) {
+  const changed = sched.SchedAssign.filter((a) => inWindow(a.updatedAt, from, to));
+  const dates = [...new Set(changed.map((a) => a.date))].sort();
+  return dates.map((date) => {
+    const byLabel = new Map<string, string[]>();
+    for (const a of changed.filter((x) => x.date === date)) byLabel.set(label(sched, a), [...(byLabel.get(label(sched, a)) ?? []), a.name]);
+    return { date, filled: [...byLabel.entries()].map(([l, n]) => `${l}: ${n.join(', ')}`).join(' · ') };
+  });
 }

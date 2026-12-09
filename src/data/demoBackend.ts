@@ -25,6 +25,7 @@ export class DemoBackend implements Backend {
   static reset() {
     localStorage.removeItem(LS);
     localStorage.removeItem('ca.demoStaff');
+    localStorage.removeItem('ca.demoSched');
   }
 
   userEmail() {

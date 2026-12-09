@@ -19,6 +19,11 @@
 //                                If set, share the staff sheet with ONLY this account (and the attendance
 //                                sheet with both) so volunteer devices can't reach staff data at all.
 //   SESSION_SECRET               optional extra key material for cookie encryption
+//
+// Scheduler coordinators (people outside staff who run a team's schedule) sign in with their own
+// code instead of a passcode. An admin makes the code in the app (POST /api/sched/code); only a
+// keyed hash of it is stored, in the SchedCoordinators tab of the attendance sheet. Removing the
+// coordinator or making a new code signs that person out within a minute.
 
 import crypto from 'node:crypto';
 
@@ -101,10 +106,11 @@ export function setCookie(res, name, value, maxAge = COOKIE_AGE) {
   res.setHeader('Set-Cookie', `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`);
 }
 
-/** The signed-in volunteer, or null. */
+/** The signed-in person, or null. Coordinators are checked against the sheet in token.js. */
 export function currentSession(req) {
   const s = unseal(readCookie(req, SESSION_COOKIE));
   if (!s || !s.name) return null;
+  if (s.role === 'coordinator') return s.cid && s.ch ? s : null;
   const role = s.role === 'staff' ? 'staff' : 'volunteer';
   if (s.pv !== passcodeVersion(role)) return null;
   return { ...s, role };
@@ -155,4 +161,61 @@ export async function serviceToken(which = 'main') {
   if (!r.ok) throw new Error(body.error_description || body.error || 'service account token failed');
   cached[which] = { token: body.access_token, exp: now + Number(body.expires_in || 3600) };
   return cached[which];
+}
+
+// ---- scheduler coordinator codes ----
+const CODE_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0/O, 1/I/L
+
+export const normCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+export function newCode() {
+  let c = '';
+  for (const b of crypto.randomBytes(8)) c += CODE_CHARS[b % CODE_CHARS.length];
+  return c.slice(0, 4) + '-' + c.slice(4);
+}
+
+/** Keyed hash of a code (so the sheet never holds a usable code). */
+export function codeHash(code) {
+  return crypto.createHmac('sha256', key()).update('coord:' + normCode(code)).digest('hex').slice(0, 32);
+}
+
+async function mainSheetId(req) {
+  if (process.env.SPREADSHEET_ID) return process.env.SPREADSHEET_ID.trim();
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  const r = await fetch(`https://${host}/config.json`, { cache: 'no-store' });
+  const j = await r.json();
+  return j.spreadsheetId;
+}
+
+let coordCache = { at: 0, rows: null };
+
+/** Rows of the SchedCoordinators tab (cached for a minute unless fresh). */
+export async function coordinatorRows(req, fresh = false) {
+  if (!fresh && coordCache.rows && Date.now() - coordCache.at < 60000) return coordCache.rows;
+  const { token } = await serviceToken('main');
+  const id = await mainSheetId(req);
+  const r = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}/values/${encodeURIComponent("'SchedCoordinators'")}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (r.status === 400) return []; // tab not made yet
+  if (!r.ok) throw new Error('could not read coordinators (' + r.status + ')');
+  const values = (await r.json()).values || [];
+  const head = (values[0] || []).map((h) => String(h).trim());
+  const rows = values.slice(1).map((v) => Object.fromEntries(head.map((h, i) => [h, v[i] ?? ''])));
+  coordCache = { at: Date.now(), rows };
+  return rows;
+}
+
+const isActive = (r) => r.id && r.codeHash && String(r.active).toUpperCase() !== 'FALSE';
+
+/** The coordinator whose code this is, or null. */
+export async function coordinatorForCode(req, attempt) {
+  if (normCode(attempt).length !== 8) return null;
+  const h = Buffer.from(codeHash(attempt));
+  const rows = await coordinatorRows(req, true);
+  return rows.find((r) => isActive(r) && r.codeHash.length === h.length && crypto.timingSafeEqual(Buffer.from(r.codeHash), h)) || null;
+}
+
+/** Is this signed-in coordinator still authorized (not removed, code not replaced)? */
+export async function coordinatorStillValid(req, s) {
+  const rows = await coordinatorRows(req);
+  return rows.some((r) => isActive(r) && r.id === s.cid && r.codeHash === s.ch);
 }

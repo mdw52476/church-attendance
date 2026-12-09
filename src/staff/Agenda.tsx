@@ -4,6 +4,8 @@
 import { useMemo, useState } from 'react';
 import { useStore } from '../data/store';
 import { useStaff } from './store';
+import { useSched } from '../sched/store';
+import { SchedOverview } from '../sched/pages';
 import { AutoText, CellInput, Section } from './parts';
 import { TaskBoard } from './Tasks';
 import { SCHEDULE_COLS, STAFF, blankMeeting, splitNames, type DateItem, type Meeting, type Prayer, type ScheduleRow } from './schema';
@@ -19,6 +21,8 @@ const longDate = (d: string) => fmtDate(d, { weekday: 'long', month: 'long', day
 
 export function AgendaPage({ date, onNavigate }: { date: string; onNavigate: (p: string) => void }) {
   const { db: sdb, save, user } = useStaff();
+  const sched = useSched();
+  const schedDb = sched.ready ? sched.db : null;
   const meeting = sdb.Meetings.find((m) => m.date === date);
   const live = !!meeting?.startedAt && !meeting.endedAt;
   const ended = !!meeting?.endedAt;
@@ -91,7 +95,10 @@ export function AgendaPage({ date, onNavigate }: { date: string; onNavigate: (p:
       title: 'Upcoming',
       body: (
         <>
-          <ScheduleGrid from={date} />
+          <SchedOverview from={date} onOpen={(d) => onNavigate('/sched?date=' + d)} />
+          <button className="btn sm ghost no-print" onClick={() => onNavigate('/sched')}>
+            Open the Scheduler
+          </button>
           <h4 className="sub">Upcoming dates</h4>
           <UpcomingDates from={date} />
         </>
@@ -224,7 +231,7 @@ export function AgendaPage({ date, onNavigate }: { date: string; onNavigate: (p:
           onEnd={() => {
             setEnding(false);
             const end = nowIso();
-            const minutes = JSON.stringify(buildMinutes(sdb, meeting, end));
+            const minutes = JSON.stringify(buildMinutes(sdb, schedDb, meeting, end));
             save('Meetings', { ...meeting, endedAt: end, minutes }, ['endedAt', 'minutes']);
             window.scrollTo(0, 0);
           }}
@@ -273,7 +280,8 @@ function StartMeeting({ onClose, onStart }: { onClose: () => void; onStart: (att
 
 function EndMeeting({ meeting, onClose, onEnd }: { meeting: Meeting; onClose: () => void; onEnd: () => void }) {
   const { db } = useStaff();
-  const x = buildMinutes(db, meeting, nowIso());
+  const sched = useSched();
+  const x = buildMinutes(db, sched.ready ? sched.db : null, meeting, nowIso());
   return (
     <Modal
       title="End meeting?"
@@ -769,46 +777,6 @@ export function nextSundays(from: string, n: number) {
   return Array.from({ length: n }, (_, i) => addDays(first, i * 7));
 }
 
-export function ScheduleGrid({ from, weeks = 8 }: { from: string; weeks?: number }) {
-  const { db, save } = useStaff();
-  const dates = nextSundays(from, weeks);
-  const rowFor = (date: string): ScheduleRow =>
-    db.Schedule.find((r) => r.date === date) ?? { id: 'sch_' + date, date, host: '', worship: '', speaker: '', topic: '', screens: '', sound: '', nursery: '', kids: '', prek: '', greeters: '', updatedBy: '', updatedAt: '' };
-  const set = (date: string, col: keyof ScheduleRow, v: string) => {
-    const exists = db.Schedule.some((r) => r.date === date);
-    save('Schedule', { ...rowFor(date), [col]: v }, exists ? [col] : undefined);
-  };
-  return (
-    <div className="table-wrap schedule-wrap">
-      <table className="table compact schedule">
-        <thead>
-          <tr>
-            <th className="sticky-col">Sunday</th>
-            {SCHEDULE_COLS.map((c) => (
-              <th key={c.id}>{c.label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {dates.map((d) => {
-            const r = rowFor(d);
-            return (
-              <tr key={d}>
-                <th className="sticky-col">{md(d)}</th>
-                {SCHEDULE_COLS.map((c) => (
-                  <td key={c.id}>
-                    <CellInput value={r[c.id]} onSave={(v) => set(d, c.id, v)} />
-                  </td>
-                ))}
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 export function UpcomingDates({ from, showPast }: { from: string; showPast?: boolean }) {
   const { db, save, remove } = useStaff();
   const [date, setDate] = useState('');
@@ -850,30 +818,6 @@ export function UpcomingDates({ from, showPast }: { from: string; showPast?: boo
 }
 
 // ---------------- Schedule tab & past meetings ----------------
-
-export function SchedulePage() {
-  const today = todayStr();
-  return (
-    <div className="page staff-page">
-      <div className="page-head">
-        <h1>Schedule</h1>
-      </div>
-      <div className="card">
-        <div className="card-head">
-          <h3>Next 8 Sundays</h3>
-        </div>
-        <p className="muted small">Type in any box; it saves when you leave it. (A full volunteer scheduler will replace this later.)</p>
-        <ScheduleGrid from={today} />
-      </div>
-      <div className="card">
-        <div className="card-head">
-          <h3>Upcoming dates</h3>
-        </div>
-        <UpcomingDates from={today} />
-      </div>
-    </div>
-  );
-}
 
 export function PastMeetings({ onNavigate }: { onNavigate: (p: string) => void }) {
   const { db } = useStaff();

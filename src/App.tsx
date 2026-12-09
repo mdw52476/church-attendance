@@ -3,7 +3,7 @@ import { StoreProvider, useStore } from './data/store';
 import { SheetsBackend } from './data/sheetsBackend';
 import { DemoBackend } from './data/demoBackend';
 import { extractSheetId, getConfig, loadConfig, saveLocalConfig, type AppConfig } from './data/config';
-import { getEmail, hasValidToken, initAuth, isServerMode, isStaff, passcodeSignIn, setClientId, signIn, signOut } from './data/googleAuth';
+import { getEmail, getRole, hasValidToken, initAuth, isServerMode, isStaff, passcodeSignIn, setClientId, signIn, signOut } from './data/googleAuth';
 import type { Backend } from './data/backend';
 import { applyUpdate, useUpdateState } from './update';
 import { CheckIn } from './pages/CheckIn';
@@ -13,14 +13,20 @@ import { Reports } from './pages/Reports';
 import { Settings } from './pages/Settings';
 import { Icon } from './components/ui';
 import { StaffProvider, useStaff } from './staff/store';
-import { AgendaPage, PastMeetings, SchedulePage } from './staff/Agenda';
+import { AgendaPage, PastMeetings } from './staff/Agenda';
+import { SchedProvider, useSched } from './sched/store';
+import { SchedPage } from './sched/pages';
 import { TasksPage } from './staff/Tasks';
 import { todayStr } from './util';
 
 type Mode = 'demo' | 'sheets' | '';
 
-/** Opens the part of FC Hub you used last (staff only). */
-const startPath = () => (localStorage.getItem('ca.part') === 'staff' ? '/staff' : '/checkin');
+/** Opens the part of FC Hub you used last (coordinators always open the Scheduler). */
+const startPath = () => {
+  if (getRole() === 'coordinator') return '/sched';
+  const p = localStorage.getItem('ca.part');
+  return p === 'staff' ? '/staff' : p === 'sched' ? '/sched' : '/checkin';
+};
 
 function useHashRoute() {
   const [hash, setHash] = useState(() => location.hash.slice(1) || startPath());
@@ -156,7 +162,7 @@ function PasscodeWelcome({ config, onDemo, onSignedIn }: { config: AppConfig; on
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
         {err && <p className="error">{err}</p>}
-        <p className="muted small">Use the church passcode, or the staff passcode for Staff Meetings. You'll stay signed in on this device, and your name is recorded with any changes you make.</p>
+        <p className="muted small">Use the church passcode, the staff passcode, or your own Scheduler coordinator code. You'll stay signed in on this device, and your name is recorded with any changes you make.</p>
         <hr />
         <button className="btn" type="button" onClick={onDemo}>
           Try it with sample data
@@ -240,7 +246,6 @@ function GoogleWelcome({ config, onDemo, onSignedIn }: { config: AppConfig; onDe
 const STAFF_TABS = [
   { path: '/staff', label: 'Agenda', icon: 'clipboard' },
   { path: '/staff/tasks', label: 'Tasks', icon: 'check' },
-  { path: '/staff/schedule', label: 'Schedule', icon: 'calendar' },
   { path: '/staff/past', label: 'Past', icon: 'sort' },
   { path: '/settings', label: 'Settings', icon: 'gear' },
 ];
@@ -248,7 +253,16 @@ const STAFF_TABS = [
 const PARTS = [
   { id: 'attendance', label: 'Attendance', path: '/checkin' },
   { id: 'staff', label: 'Staff Meetings', path: '/staff' },
+  { id: 'sched', label: 'Scheduler', path: '/sched' },
 ] as const;
+
+const SCHED_TABS = [
+  { path: '/sched', label: 'Sunday', icon: 'calendar' },
+  { path: '/sched/team', label: 'Teams', icon: 'clipboard' },
+  { path: '/sched/people', label: 'People', icon: 'users' },
+  { path: '/sched/setup', label: 'Setup', icon: 'edit' },
+  { path: '/settings', label: 'Settings', icon: 'gear' },
+];
 type Part = (typeof PARTS)[number]['id'];
 
 const TABS = [
@@ -281,27 +295,46 @@ function UpdateBanner() {
 function Shell(props: { config: AppConfig; onSignOut: () => void; onSwitchToReal: () => void }) {
   const { backend, toast } = useStore();
   const route = useHashRoute();
-  const staff = backend.kind === 'demo' || isStaff();
+  const coordinator = backend.kind !== 'demo' && getRole() === 'coordinator';
+  const staff = !coordinator && (backend.kind === 'demo' || isStaff());
   // Settings is shared: it stays in whichever part you came from
-  const [lastPart, setLastPart] = useState<Part>(() => (localStorage.getItem('ca.part') === 'staff' ? 'staff' : 'attendance'));
-  const part: Part = !staff ? 'attendance' : route.path.startsWith('/staff') ? 'staff' : route.path === '/settings' ? lastPart : 'attendance';
+  const [lastPart, setLastPart] = useState<Part>(() => {
+    const p = localStorage.getItem('ca.part');
+    return p === 'staff' || p === 'sched' ? p : 'attendance';
+  });
+  const part: Part = coordinator
+    ? 'sched'
+    : !staff
+      ? 'attendance'
+      : route.path.startsWith('/staff')
+        ? 'staff'
+        : route.path.startsWith('/sched')
+          ? 'sched'
+          : route.path === '/settings'
+            ? lastPart
+            : 'attendance';
   useEffect(() => {
     if (route.path === '/settings') return;
     setLastPart(part);
     localStorage.setItem('ca.part', part);
   }, [part, route.path]);
-  // a volunteer who follows a staff link lands on check-in
+  // a volunteer who follows a staff link lands on check-in; coordinators stay in the Scheduler
   useEffect(() => {
-    if (!staff && route.path.startsWith('/staff')) route.navigate('/checkin');
-  }, [staff, route.path]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (coordinator && !route.path.startsWith('/sched')) route.navigate('/sched');
+    else if (!staff && !coordinator && (route.path.startsWith('/staff') || route.path.startsWith('/sched'))) route.navigate('/checkin');
+    else if (route.path === '/staff/schedule') route.navigate('/sched/team');
+  }, [staff, coordinator, route.path]); // eslint-disable-line react-hooks/exhaustive-deps
+  const demo = backend.kind === 'demo';
   return (
-    <StaffProvider demo={backend.kind === 'demo'} sheetId={props.config.staffSpreadsheetId} active={staff && part === 'staff'} onError={(m) => toast(m, 'error')}>
-      <ShellBody {...props} route={route} part={part} staff={staff} />
+    <StaffProvider demo={demo} sheetId={props.config.staffSpreadsheetId} active={staff && part === 'staff'} onError={(m) => toast(m, 'error')}>
+      <SchedProvider demo={demo} sheetId={props.config.spreadsheetId} active={(staff || coordinator) && (part === 'sched' || part === 'staff')} onError={(m) => toast(m, 'error')}>
+        <ShellBody {...props} route={route} part={part} staff={staff} coordinator={coordinator} />
+      </SchedProvider>
     </StaffProvider>
   );
 }
 
-function PartSwitcher({ part, staff, onPick }: { part: Part; staff: boolean; onPick: (p: Part) => void }) {
+function PartSwitcher({ part, staff, coordinator, onPick }: { part: Part; staff: boolean; coordinator: boolean; onPick: (p: Part) => void }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -310,6 +343,13 @@ function PartSwitcher({ part, staff, onPick }: { part: Part; staff: boolean; onP
     return () => window.removeEventListener('click', close);
   }, [open]);
   const label = PARTS.find((p) => p.id === part)!.label;
+  if (coordinator)
+    return (
+      <span className="part-btn static">
+        <span className="brand">FC Hub</span>
+        <span className="part-name">Scheduler</span>
+      </span>
+    );
   if (!staff) return <span className="brand">FC Hub</span>;
   return (
     <div className="part-switch">
@@ -367,15 +407,15 @@ function StaffPage({ path, params, navigate }: ReturnType<typeof useHashRoute>) 
     );
   if (!ready) return <div className="splash">Loading staff meetings…</div>;
   if (path === '/staff/tasks') return <TasksPage />;
-  if (path === '/staff/schedule') return <SchedulePage />;
   if (path === '/staff/past') return <PastMeetings onNavigate={navigate} />;
   const date = params.get('date') || todayStr();
   return <AgendaPage key={date} date={date} onNavigate={navigate} />;
 }
 
-function ShellBody({ config, onSignOut, onSwitchToReal, route, part, staff }: { config: AppConfig; onSignOut: () => void; onSwitchToReal: () => void; route: ReturnType<typeof useHashRoute>; part: Part; staff: boolean }) {
+function ShellBody({ config, onSignOut, onSwitchToReal, route, part, staff, coordinator }: { config: AppConfig; onSignOut: () => void; onSwitchToReal: () => void; route: ReturnType<typeof useHashRoute>; part: Part; staff: boolean; coordinator: boolean }) {
   const { loading, error, toasts, authExpired, reload, saving, backend } = useStore();
   const staffStore = useStaff();
+  const schedStore = useSched();
   const { path, params, navigate } = route;
   const [reconnecting, setReconnecting] = useState(false);
 
@@ -421,6 +461,7 @@ function ShellBody({ config, onSignOut, onSwitchToReal, route, part, staff }: { 
       </div>
     );
   else if (part === 'staff' && path !== '/settings') page = <StaffPage {...route} />;
+  else if (part === 'sched' && (path !== '/settings' || coordinator)) page = <SchedPage path={path} params={params} navigate={navigate} onSignOut={onSignOut} />;
   else if (path === '/people') page = <People />;
   else if (path === '/history') page = <History onNavigate={navigate} />;
   else if (path === '/reports') page = <Reports />;
@@ -431,11 +472,11 @@ function ShellBody({ config, onSignOut, onSwitchToReal, route, part, staff }: { 
     <div className="app">
       <header className="topbar">
         <img className="brand-logo" src="./logo.png" alt="" width="32" height="32" />
-        <PartSwitcher part={part} staff={staff} onPick={(p) => navigate(PARTS.find((x) => x.id === p)!.path)} />
+        <PartSwitcher part={part} staff={staff} coordinator={coordinator} onPick={(p) => navigate(PARTS.find((x) => x.id === p)!.path)} />
         {backend.kind === 'demo' && <span className="chip sm demo">Demo</span>}
         <span className="spacer" />
-        {(saving || staffStore.saving) && <span className="saving">Saving…</span>}
-        <button className="icon-btn" onClick={() => (part === 'staff' ? staffStore.reload() : reload())} aria-label="Refresh data" title="Refresh">
+        {(saving || staffStore.saving || schedStore.saving) && <span className="saving">Saving…</span>}
+        <button className="icon-btn" onClick={() => (part === 'staff' ? staffStore.reload() : part === 'sched' ? schedStore.reload() : reload())} aria-label="Refresh data" title="Refresh">
           <Icon name="refresh" size={18} />
         </button>
       </header>
@@ -450,7 +491,7 @@ function ShellBody({ config, onSignOut, onSwitchToReal, route, part, staff }: { 
       )}
       <main>{page}</main>
       <nav className="tabbar">
-        {(part === 'staff' ? STAFF_TABS : TABS).map((t, _i, tabs) => (
+        {(part === 'staff' ? STAFF_TABS : part === 'sched' ? (coordinator ? SCHED_TABS.filter((t) => t.path !== '/settings') : SCHED_TABS) : TABS).map((t, _i, tabs) => (
           <button key={t.path} className={path === t.path || (t === tabs[0] && !tabs.some((x) => x.path === path)) ? 'on' : ''} onClick={() => navigate(t.path)}>
             <Icon name={t.icon} size={22} />
             <span>{t.label}</span>

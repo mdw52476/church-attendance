@@ -1,56 +1,14 @@
 // Staff data for the demo: kept in this browser only.
 import type { RawRow } from '../data/schema';
+import { LocalBackend } from '../data/liveStore';
 import { STAFF, STAFF_TABLES } from './schema';
 import { addDays, todayStr } from '../util';
 
 const LS = 'ca.demoStaff';
 
-export class MemoryBackend {
-  kind = 'demo' as const;
-  private data: Record<string, RawRow[]>;
+export class MemoryBackend extends LocalBackend {
   constructor() {
-    let d: Record<string, RawRow[]> | null = null;
-    try {
-      d = JSON.parse(localStorage.getItem(LS) || 'null');
-    } catch {
-      d = null;
-    }
-    this.data = d ?? sample();
-    for (const t of STAFF_TABLES) this.data[t] ??= [];
-  }
-  private persist() {
-    try {
-      localStorage.setItem(LS, JSON.stringify(this.data));
-    } catch {
-      /* ignore */
-    }
-  }
-  userEmail() {
-    return 'Demo';
-  }
-  async init() {}
-  async loadAll() {
-    return JSON.parse(JSON.stringify(this.data)) as Record<string, RawRow[]>;
-  }
-  async upsert(table: string, rows: RawRow[]) {
-    const list = this.data[table];
-    for (const r of rows) {
-      const i = list.findIndex((x) => x.id === r.id);
-      if (i >= 0) list[i] = { ...list[i], ...r };
-      else list.push({ ...r });
-    }
-    this.persist();
-  }
-  async patch(table: string, row: RawRow, fields: string[]) {
-    const list = this.data[table];
-    const cur = list.find((x) => x.id === row.id);
-    if (!cur) return this.upsert(table, [row]);
-    for (const f of fields) cur[f] = row[f] ?? '';
-    this.persist();
-  }
-  async remove(table: string, ids: string[]) {
-    this.data[table] = this.data[table].filter((x) => !ids.includes(x.id));
-    this.persist();
+    super(LS, STAFF_TABLES, sample);
   }
 }
 

@@ -84,7 +84,8 @@ async function serverToken(): Promise<string | null> {
   setEmail(j.name);
   try {
     localStorage.setItem('ca.account', j.account || '');
-    localStorage.setItem('ca.role', j.role === 'staff' ? 'staff' : 'volunteer');
+    localStorage.setItem('ca.role', j.role === 'staff' || j.role === 'coordinator' ? j.role : 'volunteer');
+    localStorage.setItem('ca.cid', j.cid || '');
   } catch {
     /* ignore */
   }
@@ -110,6 +111,26 @@ export function isStaff() {
   }
 }
 
+/** Who's signed in: staff passcode, church passcode, a coordinator's own code, or (on your own computer) Google sign-in. */
+export function getRole(): 'staff' | 'volunteer' | 'coordinator' | 'local' {
+  if (mode !== 'server') return 'local';
+  try {
+    const r = localStorage.getItem('ca.role');
+    return r === 'staff' || r === 'coordinator' ? r : 'volunteer';
+  } catch {
+    return 'volunteer';
+  }
+}
+
+/** A coordinator's id (their row in the SchedCoordinators tab). */
+export function getCoordinatorId() {
+  try {
+    return localStorage.getItem('ca.cid') || '';
+  } catch {
+    return '';
+  }
+}
+
 /** Server mode: sign in with name + church passcode. Stays signed in on this device. */
 export async function passcodeSignIn(name: string, passcode: string): Promise<void> {
   const r = await fetch('/api/auth/login', {
@@ -118,7 +139,7 @@ export async function passcodeSignIn(name: string, passcode: string): Promise<vo
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, passcode }),
   });
-  if (r.status === 401) throw new Error("That passcode isn't right.");
+  if (r.status === 401) throw new Error("That passcode or code isn't right.");
   if (r.status === 400) throw new Error('Please enter your name.');
   if (!r.ok) throw new Error("Sign-in isn't set up on the server yet.");
   const t = await serverToken();
@@ -259,6 +280,7 @@ export async function signOut() {
     localStorage.removeItem(LS_EMAIL);
     localStorage.removeItem('ca.account');
     localStorage.removeItem('ca.role');
+    localStorage.removeItem('ca.cid');
   } catch {
     /* ignore */
   }
