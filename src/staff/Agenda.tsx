@@ -6,24 +6,96 @@ import { useStore } from '../data/store';
 import { useStaff } from './store';
 import { AutoText, CellInput, Section } from './parts';
 import { TaskBoard } from './Tasks';
-import { SCHEDULE_COLS, type DateItem, type Meeting, type Prayer, type ScheduleRow } from './schema';
+import { SCHEDULE_COLS, STAFF, blankMeeting, splitNames, type DateItem, type Meeting, type Prayer, type ScheduleRow } from './schema';
+import { buildMinutes, duration, minutesText, parseMinutes, timeRange, type Minutes } from './minutes';
 import { absentees, attendanceByEvent } from '../logic/stats';
-import { Empty, Icon, Modal } from '../components/ui';
-import { addDays, displayName, fmtDate, parseDate, todayStr, uid } from '../util';
+import { Empty, Icon, Modal, Segmented } from '../components/ui';
+import { addDays, displayName, fmtDate, nowIso, parseDate, todayStr, uid } from '../util';
 import type { Attendance, ChurchEvent, DB } from '../types';
 
 const md = (d: string) => fmtDate(d, { month: 'numeric', day: 'numeric' });
 const longDate = (d: string) => fmtDate(d, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 
 export function AgendaPage({ date, onNavigate }: { date: string; onNavigate: (p: string) => void }) {
-  const { db: sdb, save } = useStaff();
+  const { db: sdb, save, user } = useStaff();
   const meeting = sdb.Meetings.find((m) => m.date === date);
+  const live = !!meeting?.startedAt && !meeting.endedAt;
+  const ended = !!meeting?.endedAt;
+  const [view, setView] = useState<'steps' | 'page'>(() => (localStorage.getItem('ca.meetingView') === 'page' ? 'page' : 'steps'));
+  const [step, setStep] = useState(0);
+  const [starting, setStarting] = useState(false);
+  const [ending, setEnding] = useState(false);
+  const pickView = (v: 'steps' | 'page') => {
+    setView(v);
+    localStorage.setItem('ca.meetingView', v);
+  };
   const setField = (field: 'holySpirit' | 'recapNotes' | 'notes', value: string) => {
-    const base: Meeting = meeting ?? { id: 'mtg_' + date, date, holySpirit: '', recapNotes: '', notes: '', updatedBy: '', updatedAt: '' };
-    save('Meetings', { ...base, [field]: value }, meeting ? [field] : undefined);
+    save('Meetings', { ...(meeting ?? blankMeeting(date)), [field]: value }, meeting ? [field] : undefined);
   };
   const others = sdb.Meetings.filter((m) => m.date !== date).sort((a, b) => b.date.localeCompare(a.date));
   const prev = others.find((m) => m.date < date);
+
+  const sections: { id: string; title: string; extra?: React.ReactNode; hint?: string; body: React.ReactNode }[] = [
+    {
+      id: 'prayer',
+      title: 'Prayer',
+      body: (
+        <>
+          <PrayerList />
+          <h4 className="sub">Holy Spirit time</h4>
+          <AutoText value={meeting?.holySpirit ?? ''} onSave={(v) => setField('holySpirit', v)} placeholder="What's God saying to us? Notes from this meeting…" rows={3} />
+          {prev?.holySpirit && (
+            <details className="prev-notes">
+              <summary>Last meeting ({md(prev.date)})</summary>
+              <p className="pre">{prev.holySpirit}</p>
+            </details>
+          )}
+        </>
+      ),
+    },
+    {
+      id: 'previous',
+      title: 'Previous Week',
+      body: (
+        <>
+          <Recap date={date} />
+          <h4 className="sub">Things to note</h4>
+          <AutoText value={meeting?.recapNotes ?? ''} onSave={(v) => setField('recapNotes', v)} placeholder="How Sunday went, follow-ups, ideas from Sunday…" rows={3} />
+          {prev?.recapNotes && (
+            <details className="prev-notes">
+              <summary>Last meeting ({md(prev.date)})</summary>
+              <p className="pre">{prev.recapNotes}</p>
+            </details>
+          )}
+        </>
+      ),
+    },
+    {
+      id: 'attendance',
+      title: 'Attendance',
+      extra: (
+        <button className="btn sm ghost no-print" onClick={() => onNavigate('/reports')}>
+          Reports
+        </button>
+      ),
+      body: <AttendanceTables date={date} />,
+    },
+    {
+      id: 'upcoming',
+      title: 'Upcoming',
+      body: (
+        <>
+          <ScheduleGrid from={date} />
+          <h4 className="sub">Upcoming dates</h4>
+          <UpcomingDates from={date} />
+        </>
+      ),
+    },
+    { id: 'tasks', title: 'Tasks', hint: "Go person by person. Tap a task's status to update it, or ☆ to make it a priority.", body: <TaskBoard /> },
+    { id: 'notes', title: 'Other notes', body: <AutoText value={meeting?.notes ?? ''} onSave={(v) => setField('notes', v)} placeholder="Anything else from this meeting" rows={3} /> },
+  ];
+  const cur = Math.min(step, sections.length - 1);
+  const stepMode = live && view === 'steps';
 
   return (
     <div className="page staff-page agenda">
@@ -40,54 +112,256 @@ export function AgendaPage({ date, onNavigate }: { date: string; onNavigate: (p:
       </div>
       {date !== todayStr() && (
         <div className="banner subtle no-print">
-          Showing notes from {md(date)}.{' '}
+          Showing {md(date)}.{' '}
           <button className="link" onClick={() => onNavigate('/staff')}>
             Go to today
           </button>
         </div>
       )}
 
-      <Section id="prayer" title="Prayer">
-        <PrayerList />
-        <h4 className="sub">Holy Spirit time</h4>
-        <AutoText value={meeting?.holySpirit ?? ''} onSave={(v) => setField('holySpirit', v)} placeholder="What's God saying to us? Notes from this meeting…" rows={3} />
-        {prev?.holySpirit && (
-          <details className="prev-notes">
-            <summary>Last meeting ({md(prev.date)})</summary>
-            <p className="pre">{prev.holySpirit}</p>
-          </details>
-        )}
-      </Section>
+      {!meeting?.startedAt && date === todayStr() && (
+        <div className="card meeting-start no-print">
+          <div>
+            <b>Ready to meet?</b>
+            <p className="muted small">Start the meeting to go through the agenda step by step. Ending it saves the minutes.</p>
+          </div>
+          <button className="btn primary big" onClick={() => setStarting(true)}>
+            Start meeting
+          </button>
+        </div>
+      )}
 
-      <Section id="previous" title="Previous Week">
-        <Recap date={date} />
-        <h4 className="sub">Things to note</h4>
-        <AutoText value={meeting?.recapNotes ?? ''} onSave={(v) => setField('recapNotes', v)} placeholder="How Sunday went, follow-ups, ideas from Sunday…" rows={3} />
-        {prev?.recapNotes && (
-          <details className="prev-notes">
-            <summary>Last meeting ({md(prev.date)})</summary>
-            <p className="pre">{prev.recapNotes}</p>
-          </details>
-        )}
-      </Section>
+      {live && (
+        <div className="card meeting-live no-print">
+          <div className="meeting-live-top">
+            <span className="live-dot" aria-hidden="true" />
+            <div className="grow">
+              <b>Meeting in progress</b>
+              <span className="muted small">
+                Started {timeRange(meeting!)}
+                {meeting!.attendees ? ` · ${splitNames(meeting!.attendees).map((n) => n.split(' ')[0]).join(', ')}` : ''}
+              </span>
+            </div>
+            <button className="btn danger" onClick={() => setEnding(true)}>
+              End meeting
+            </button>
+          </div>
+          <Segmented
+            value={view}
+            onChange={pickView}
+            options={[
+              { id: 'steps', label: 'Step by step' },
+              { id: 'page', label: 'Whole agenda' },
+            ]}
+          />
+        </div>
+      )}
 
-      <Section id="attendance" title="Attendance" extra={<button className="btn sm ghost no-print" onClick={() => onNavigate('/reports')}>Reports</button>}>
-        <AttendanceTables date={date} />
-      </Section>
+      {ended && <MinutesCard meeting={meeting!} onReopen={() => save('Meetings', { ...meeting!, endedAt: '' }, ['endedAt'])} />}
 
-      <Section id="upcoming" title="Upcoming">
-        <ScheduleGrid from={date} />
-        <h4 className="sub">Upcoming dates</h4>
-        <UpcomingDates from={date} />
-      </Section>
+      {stepMode ? (
+        <>
+          <div className="steps no-print" role="tablist">
+            {sections.map((s, i) => (
+              <button key={s.id} role="tab" aria-selected={i === cur} className={i === cur ? 'on' : i < cur ? 'done' : ''} onClick={() => setStep(i)}>
+                <span className="n">{i + 1}</span>
+                {s.title}
+              </button>
+            ))}
+          </div>
+          <Section key={sections[cur].id} id={sections[cur].id} title={sections[cur].title} extra={sections[cur].extra} forceOpen>
+            {sections[cur].hint && <p className="muted small step-hint">{sections[cur].hint}</p>}
+            {sections[cur].body}
+          </Section>
+          <div className="step-nav no-print">
+            <button className="btn" disabled={cur === 0} onClick={() => (setStep(cur - 1), window.scrollTo(0, 0))}>
+              <Icon name="back" size={18} /> Back
+            </button>
+            <span className="muted small">
+              {cur + 1} of {sections.length}
+            </span>
+            {cur < sections.length - 1 ? (
+              <button className="btn primary" onClick={() => (setStep(cur + 1), window.scrollTo(0, 0))}>
+                Next: {sections[cur + 1].title} <Icon name="chevron" size={18} />
+              </button>
+            ) : (
+              <button className="btn danger" onClick={() => setEnding(true)}>
+                End meeting
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        sections.map((s) => (
+          <Section key={s.id} id={s.id} title={s.title} extra={s.extra}>
+            {s.body}
+          </Section>
+        ))
+      )}
 
-      <Section id="tasks" title="Tasks">
-        <TaskBoard />
-      </Section>
+      {starting && (
+        <StartMeeting
+          onClose={() => setStarting(false)}
+          onStart={(attendees) => {
+            setStarting(false);
+            setStep(0);
+            const base = meeting ?? blankMeeting(date);
+            const next = { ...base, attendees: attendees.join('; '), startedAt: nowIso(), startedBy: user, endedAt: '', minutes: '' };
+            save('Meetings', next, meeting ? ['attendees', 'startedAt', 'startedBy', 'endedAt', 'minutes'] : undefined);
+          }}
+        />
+      )}
+      {ending && meeting && (
+        <EndMeeting
+          meeting={meeting}
+          onClose={() => setEnding(false)}
+          onEnd={() => {
+            setEnding(false);
+            const end = nowIso();
+            const minutes = JSON.stringify(buildMinutes(sdb, meeting, end));
+            save('Meetings', { ...meeting, endedAt: end, minutes }, ['endedAt', 'minutes']);
+            window.scrollTo(0, 0);
+          }}
+        />
+      )}
+    </div>
+  );
+}
 
-      <Section id="notes" title="Other notes">
-        <AutoText value={meeting?.notes ?? ''} onSave={(v) => setField('notes', v)} placeholder="Anything else from this meeting" rows={3} />
-      </Section>
+function StartMeeting({ onClose, onStart }: { onClose: () => void; onStart: (attendees: string[]) => void }) {
+  const [who, setWho] = useState<string[]>(STAFF);
+  const [guest, setGuest] = useState('');
+  const toggle = (n: string) => setWho(who.includes(n) ? who.filter((x) => x !== n) : [...who, n]);
+  return (
+    <Modal
+      title="Start meeting"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn primary" onClick={() => onStart([...who, ...splitNames(guest.replace(/,/g, ';'))])}>
+            Start
+          </button>
+        </>
+      }
+    >
+      <div className="field">
+        <span>Who's here?</span>
+        <div className="pill-row">
+          {STAFF.map((n) => (
+            <button key={n} className={`pill ${who.includes(n) ? 'on' : ''}`} onClick={() => toggle(n)}>
+              {n}
+            </button>
+          ))}
+        </div>
+      </div>
+      <label className="field">
+        <span>Anyone else? (optional)</span>
+        <input value={guest} placeholder="Names, separated by commas" onChange={(e) => setGuest(e.target.value)} />
+      </label>
+    </Modal>
+  );
+}
+
+function EndMeeting({ meeting, onClose, onEnd }: { meeting: Meeting; onClose: () => void; onEnd: () => void }) {
+  const { db } = useStaff();
+  const x = buildMinutes(db, meeting, nowIso());
+  return (
+    <Modal
+      title="End meeting?"
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn" onClick={onClose}>
+            Keep going
+          </button>
+          <button className="btn primary" onClick={onEnd}>
+            End &amp; save minutes
+          </button>
+        </>
+      }
+    >
+      <p>These minutes will be saved for {md(meeting.date)}. Notes can still be edited afterward.</p>
+      <MinutesBody meeting={meeting} x={x} />
+    </Modal>
+  );
+}
+
+function MinutesCard({ meeting, onReopen }: { meeting: Meeting; onReopen: () => void }) {
+  const { toast } = useStore();
+  const x = parseMinutes(meeting);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(minutesText(meeting, x));
+      toast('Minutes copied. Paste them into a text or email.');
+    } catch {
+      toast("Couldn't copy on this device.", 'error');
+    }
+  };
+  return (
+    <div className="card minutes-card">
+      <div className="card-head">
+        <h3>Minutes</h3>
+        <span className="spacer" />
+        <button className="btn sm no-print" onClick={copy}>
+          Copy text
+        </button>
+        <button className="btn sm ghost no-print" onClick={onReopen} title="Undo End meeting">
+          Reopen
+        </button>
+      </div>
+      <p className="muted small">
+        {timeRange(meeting)}
+        {duration(meeting) ? ` (${duration(meeting)})` : ''}
+        {meeting.attendees ? ` · Present: ${splitNames(meeting.attendees).join(', ')}` : ''}
+      </p>
+      <MinutesBody meeting={meeting} x={x} />
+    </div>
+  );
+}
+
+function MinutesBody({ meeting, x }: { meeting: Meeting; x: Minutes | null }) {
+  const blocks: [string, string[]][] = x
+    ? [
+        ['New prayer requests', x.prayerAdded],
+        ['Answered prayer', x.prayerAnswered.map((p) => p.request + (p.note ? ` — ${p.note}` : ''))],
+        ['New tasks', x.tasksAdded.map((t) => `${t.priority ? '★ ' : ''}${t.title}${t.who ? ` (${t.who})` : ''}`)],
+        ['Completed', x.tasksDone.map((t) => `${t.title}${t.who ? ` (${t.who})` : ''}`)],
+        ['Task updates', x.tasksUpdated.map((t) => `${t.title}${t.who ? ` (${t.who})` : ''}: ${t.status}`)],
+        ['Schedule', x.schedule.map((r) => `${md(r.date)}: ${r.filled || '(cleared)'}`)],
+      ]
+    : [];
+  const notes: [string, string][] = [
+    ['Holy Spirit time', meeting.holySpirit],
+    ['Previous week', meeting.recapNotes],
+    ['Other notes', meeting.notes],
+  ];
+  const any = blocks.some(([, l]) => l.length) || notes.some(([, t]) => t.trim());
+  if (!any) return <p className="muted small">Nothing was recorded in this meeting.</p>;
+  return (
+    <div className="minutes">
+      {notes.map(([t, v]) =>
+        v.trim() ? (
+          <div key={t}>
+            <h5>{t}</h5>
+            <p className="pre">{v}</p>
+          </div>
+        ) : null,
+      )}
+      {blocks.map(([t, lines]) =>
+        lines.length ? (
+          <div key={t}>
+            <h5>{t}</h5>
+            <ul>
+              {lines.map((l, i) => (
+                <li key={i}>{l}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null,
+      )}
     </div>
   );
 }
@@ -186,7 +460,7 @@ function PrayerList() {
           </p>
           <label className="field">
             <span>How was it answered? (optional)</span>
-            <textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
+            <textarea autoFocus rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
         </Modal>
       )}
@@ -438,7 +712,7 @@ export function ScheduleGrid({ from, weeks = 8 }: { from: string; weeks?: number
   const { db, save } = useStaff();
   const dates = nextSundays(from, weeks);
   const rowFor = (date: string): ScheduleRow =>
-    db.Schedule.find((r) => r.date === date) ?? { id: 'sch_' + date, date, host: '', worship: '', speaker: '', topic: '', screens: '', sound: '', nursery: '', kids: '', prek: '', greeters: '' };
+    db.Schedule.find((r) => r.date === date) ?? { id: 'sch_' + date, date, host: '', worship: '', speaker: '', topic: '', screens: '', sound: '', nursery: '', kids: '', prek: '', greeters: '', updatedBy: '', updatedAt: '' };
   const set = (date: string, col: keyof ScheduleRow, v: string) => {
     const exists = db.Schedule.some((r) => r.date === date);
     save('Schedule', { ...rowFor(date), [col]: v }, exists ? [col] : undefined);
@@ -543,7 +817,8 @@ export function SchedulePage() {
 export function PastMeetings({ onNavigate }: { onNavigate: (p: string) => void }) {
   const { db } = useStaff();
   const list = [...db.Meetings].sort((a, b) => b.date.localeCompare(a.date));
-  const snippet = (m: Meeting) => [m.holySpirit, m.recapNotes, m.notes].filter(Boolean).join(' · ');
+  const snippet = (m: Meeting) =>
+    [m.startedAt ? timeRange(m) + (duration(m) ? ` (${duration(m)})` : m.endedAt ? '' : ' · in progress') : '', m.holySpirit, m.recapNotes, m.notes].filter(Boolean).join(' · ');
   return (
     <div className="page staff-page">
       <div className="page-head">
@@ -570,7 +845,7 @@ export function PastMeetings({ onNavigate }: { onNavigate: (p: string) => void }
           </ul>
         </div>
       ) : (
-        <Empty>Meetings show up here once someone types notes in the agenda.</Empty>
+        <Empty>Meetings show up here once one is started or someone types notes in the agenda.</Empty>
       )}
       <p className="muted small">Your old Google Docs are still in Drive under Shared with me › Staff › Staff Meetings.</p>
     </div>

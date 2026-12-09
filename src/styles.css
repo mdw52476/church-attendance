@@ -2025,6 +2025,136 @@ h4.sub {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* meeting mode */
+.agenda-toggle:disabled {
+  cursor: default;
+  opacity: 1;
+  color: inherit;
+}
+.agenda-toggle:disabled .chev {
+  display: none;
+}
+.meeting-start {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  border: 1.5px solid var(--brand);
+  background: var(--brand-soft);
+}
+.meeting-start p {
+  margin: 2px 0 0;
+}
+.meeting-live {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1.5px solid var(--ok);
+  position: sticky;
+  top: 60px;
+  z-index: 5;
+}
+.meeting-live-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.meeting-live-top .grow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.live-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ok);
+  animation: live-pulse 1.6s ease-in-out infinite;
+}
+@keyframes live-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+.steps {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0 10px;
+  scrollbar-width: none;
+}
+.steps button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px 7px 7px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line-2);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.steps .n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  font-size: 0.75rem;
+}
+.steps button.done .n {
+  background: var(--check-bg);
+  color: var(--ok);
+}
+.steps button.on {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+.steps button.on .n {
+  background: rgba(255, 255, 255, 0.25);
+}
+.step-hint {
+  margin: 0 0 10px;
+}
+.step-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 4px 0 16px;
+}
+.minutes-card {
+  border: 1.5px solid var(--brand);
+}
+.minutes-card .card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.minutes h5 {
+  margin: 12px 0 4px;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.minutes ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.minutes .pre {
+  color: var(--text);
+}
 @media print {
   .agenda-section {
     break-inside: auto;

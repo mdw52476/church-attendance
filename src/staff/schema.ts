@@ -2,7 +2,20 @@
 import type { FieldType, RawRow } from '../data/schema';
 
 export const STAFF_SCHEMA = {
-  Meetings: { id: 'string', date: 'string', holySpirit: 'string', recapNotes: 'string', notes: 'string', updatedBy: 'string', updatedAt: 'string' },
+  Meetings: {
+    id: 'string',
+    date: 'string',
+    holySpirit: 'string',
+    recapNotes: 'string',
+    notes: 'string',
+    attendees: 'string', // "; "-separated
+    startedAt: 'string',
+    startedBy: 'string',
+    endedAt: 'string',
+    minutes: 'string', // JSON snapshot taken at End meeting (see minutes.ts)
+    updatedBy: 'string',
+    updatedAt: 'string',
+  },
   Prayer: { id: 'string', request: 'string', notes: 'string', addedOn: 'string', addedBy: 'string', answeredOn: 'string', answerNote: 'string' },
   Tasks: {
     id: 'string',
@@ -19,7 +32,7 @@ export const STAFF_SCHEMA = {
     doneAt: 'string',
   },
   Assignees: { id: 'string', name: 'string', kind: 'string', active: 'bool' },
-  Schedule: { id: 'string', date: 'string', host: 'string', worship: 'string', speaker: 'string', topic: 'string', screens: 'string', sound: 'string', nursery: 'string', kids: 'string', prek: 'string', greeters: 'string' },
+  Schedule: { id: 'string', date: 'string', host: 'string', worship: 'string', speaker: 'string', topic: 'string', screens: 'string', sound: 'string', nursery: 'string', kids: 'string', prek: 'string', greeters: 'string', updatedBy: 'string', updatedAt: 'string' },
   Dates: { id: 'string', date: 'string', title: 'string', notes: 'string' },
 } as const satisfies Record<string, Record<string, FieldType>>;
 
@@ -35,11 +48,12 @@ export const TASK_STATUS: { id: TaskStatus; label: string }[] = [
   { id: 'done', label: 'Completed' },
 ];
 
-export interface Meeting { id: string; date: string; holySpirit: string; recapNotes: string; notes: string; updatedBy: string; updatedAt: string }
+export interface Meeting { id: string; date: string; holySpirit: string; recapNotes: string; notes: string; attendees: string; startedAt: string; startedBy: string; endedAt: string; minutes: string; updatedBy: string; updatedAt: string }
+export const blankMeeting = (date: string): Meeting => ({ id: 'mtg_' + date, date, holySpirit: '', recapNotes: '', notes: '', attendees: '', startedAt: '', startedBy: '', endedAt: '', minutes: '', updatedBy: '', updatedAt: '' });
 export interface Prayer { id: string; request: string; notes: string; addedOn: string; addedBy: string; answeredOn: string; answerNote: string }
 export interface Task { id: string; title: string; notes: string; assignees: string; priority: boolean; status: TaskStatus; due: string; createdBy: string; createdAt: string; updatedBy: string; updatedAt: string; doneAt: string }
 export interface Assignee { id: string; name: string; kind: 'person' | 'ministry'; active: boolean }
-export interface ScheduleRow { id: string; date: string; host: string; worship: string; speaker: string; topic: string; screens: string; sound: string; nursery: string; kids: string; prek: string; greeters: string }
+export interface ScheduleRow { id: string; date: string; host: string; worship: string; speaker: string; topic: string; screens: string; sound: string; nursery: string; kids: string; prek: string; greeters: string; updatedBy: string; updatedAt: string }
 export interface DateItem { id: string; date: string; title: string; notes: string }
 
 export interface StaffDB {

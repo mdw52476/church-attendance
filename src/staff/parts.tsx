@@ -91,15 +91,17 @@ export function CellInput({ value, onSave, placeholder, type = 'text', className
 }
 
 /** A collapsible agenda section. Open/closed is remembered on this device. */
-export function Section({ id, title, extra, children }: { id: string; title: ReactNode; extra?: ReactNode; children: ReactNode }) {
+export function Section({ id, title, extra, forceOpen, children }: { id: string; title: ReactNode; extra?: ReactNode; forceOpen?: boolean; children: ReactNode }) {
   const k = 'ca.staffSection.' + id;
-  const [open, setOpen] = useState(() => localStorage.getItem(k) !== 'closed');
+  const [stored, setOpen] = useState(() => localStorage.getItem(k) !== 'closed');
+  const open = forceOpen || stored;
   return (
     <section className={`card agenda-section ${open ? 'open' : ''}`}>
       <div className="agenda-head">
         <button
           className="agenda-toggle"
           aria-expanded={open}
+          disabled={forceOpen}
           onClick={() => {
             setOpen(!open);
             localStorage.setItem(k, open ? 'closed' : 'open');
