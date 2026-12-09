@@ -43,7 +43,7 @@ export function AgendaPage({ date, onNavigate }: { date: string; onNavigate: (p:
         <>
           <PrayerList />
           <h4 className="sub">Holy Spirit time</h4>
-          <AutoText value={meeting?.holySpirit ?? ''} onSave={(v) => setField('holySpirit', v)} placeholder="What's God saying to us? Notes from this meeting…" rows={3} />
+          <AutoText value={meeting?.holySpirit ?? ''} onSave={(v) => setField('holySpirit', v)} placeholder="Holy Spirit Time Notes" rows={3} />
           {prev?.holySpirit && (
             <details className="prev-notes">
               <summary>Last meeting ({md(prev.date)})</summary>
