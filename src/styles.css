@@ -1754,8 +1754,8 @@ h4.sub {
   margin: 0 0 10px;
 }
 .recap-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: 14px;
 }
 .recap-grid h5 {
