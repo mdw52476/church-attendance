@@ -1786,8 +1786,8 @@ h4.sub {
 
 /* schedule */
 .schedule-wrap {
-  margin: 0 -14px;
-  padding: 0 14px;
+  margin: 0 -14px 0 0;
+  padding: 0;
 }
 .table.schedule {
   min-width: 980px;
@@ -2360,10 +2360,40 @@ h4.sub {
 .sched-table .spot {
   gap: 4px;
 }
-.sched-overview td {
+/* separate borders: collapsed ones disappear behind the sticky date column */
+.sched-overview {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.table.sched-overview th,
+.table.sched-overview td {
+  padding: 6px 8px;
+  border-right: 1px solid var(--line-2);
+  white-space: nowrap;
+}
+.table.sched-overview td {
   font-size: 0.85rem;
   vertical-align: top;
-  min-width: 110px;
+}
+.table.sched-overview thead th {
+  vertical-align: bottom;
+}
+.table.sched-overview .team-head {
+  text-align: center;
+  color: var(--text);
+}
+.table.sched-overview .team-start {
+  border-left: 2px solid var(--muted);
+}
+.table.sched-overview .past > * {
+  background: var(--bg);
+  color: var(--muted);
+}
+.table.sched-overview .past .link {
+  color: var(--muted);
+}
+.table.sched-overview .first-upcoming > * {
+  border-top: 2px solid var(--brand);
 }
 .plain-list {
   list-style: none;

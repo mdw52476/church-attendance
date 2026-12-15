@@ -971,57 +971,80 @@ function Admins() {
   );
 }
 
-/** Compact read-only view of the coming weeks, for the staff agenda. */
-export function SchedOverview({ from, weeks = 8, onOpen }: { from: string; weeks?: number; onOpen: (date: string) => void }) {
+/** Read-only view for the staff agenda: the last few Sundays (grayed out), then the coming weeks, one column per duty. */
+export function SchedOverview({ from, weeks = 8, past = 4, onOpen }: { from: string; weeks?: number; past?: number; onOpen: (date: string) => void }) {
   const { db, ready, configured } = useSched();
   if (!configured) return null;
   if (!ready) return <p className="muted small">Loading the schedule…</p>;
-  const teams = teamsOf(db);
-  const dates = serviceDates(db, from, weeks);
+  const groups = teamsOf(db)
+    .map((team) => ({ team, duties: positionsOf(db, team.id) }))
+    .filter((g) => g.duties.length);
+  const dates = serviceDates(db, addDays(sundayOnOrAfter(from), -7 * past), weeks + past);
+  const firstUpcoming = dates.find((d) => d >= from);
   return (
     <div className="table-wrap schedule-wrap">
-      <table className="table compact schedule sched-overview">
+      <table className="table compact sched-overview">
         <thead>
           <tr>
-            <th className="sticky-col">Date</th>
-            <th>Topic</th>
-            {teams.map((t) => (
-              <th key={t.id}>{t.name}</th>
-            ))}
+            <th className="sticky-col" rowSpan={2}>
+              Date
+            </th>
+            <th rowSpan={2}>Topic</th>
+            {groups.map(({ team, duties }) =>
+              duties.length > 1 ? (
+                <th key={team.id} className="team-start team-head" colSpan={duties.length}>
+                  {team.name}
+                </th>
+              ) : (
+                <th key={team.id} className="team-start" rowSpan={2}>
+                  {team.name}
+                </th>
+              ),
+            )}
+          </tr>
+          <tr>
+            {groups
+              .filter((g) => g.duties.length > 1)
+              .flatMap((g) =>
+                g.duties.map((p, i) => (
+                  <th key={p.id} className={i === 0 ? 'team-start' : ''}>
+                    {p.name}
+                  </th>
+                )),
+              )}
           </tr>
         </thead>
         <tbody>
-          {dates.map((d) => (
-            <tr key={d}>
-              <th className="sticky-col">
-                <button className="link" onClick={() => onOpen(d)}>
-                  {shortDate(d)}
-                </button>
-              </th>
-              <td>{db.SchedDates.find((x) => x.date === d)?.title}</td>
-              {teams.map((t) => {
-                const show = teamsOnDate(db, d).includes(t);
-                const lines = show
-                  ? positionsOf(db, t.id)
-                      .map((p) => {
-                        const names = assigned(db, d, p.id).map((a) => a.name + (warningsFor(db, a).length ? ' ⚠' : ''));
-                        return names.length ? (p.name !== t.name && positionsOf(db, t.id).length > 1 ? `${p.name}: ` : '') + names.join(', ') : '';
-                      })
-                      .filter(Boolean)
-                  : [];
-                return (
-                  <td key={t.id}>
-                    {lines.map((l) => (
-                      <div key={l}>{l}</div>
-                    ))}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+          {dates.map((d) => {
+            const isPast = d < from;
+            return (
+              <tr key={d} className={isPast ? 'past' : d === firstUpcoming ? 'first-upcoming' : ''}>
+                <th className="sticky-col">
+                  <button className="link" onClick={() => onOpen(d)}>
+                    {shortDate(d)}
+                  </button>
+                </th>
+                <td>{db.SchedDates.find((x) => x.date === d)?.title}</td>
+                {groups.flatMap(({ duties }) =>
+                  duties.map((p, i) => (
+                    <td key={p.id} className={i === 0 ? 'team-start' : ''}>
+                      {assigned(db, d, p.id).map((a) => {
+                        const w = isPast ? [] : warningsFor(db, a);
+                        return (
+                          <div key={a.id} title={w.join('\n') || undefined}>
+                            {a.name}
+                            {w.length > 0 && ' ⚠'}
+                          </div>
+                        );
+                      })}
+                    </td>
+                  )),
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
   );
 }
-
