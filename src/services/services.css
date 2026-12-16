@@ -372,7 +372,7 @@ main:has(.plans-page) {
   border-top: 1px solid var(--line);
   border-left: 4px solid var(--kind, transparent);
   position: relative;
-  background: color-mix(in srgb, var(--kind, transparent) 15%, var(--surface));
+  background: color-mix(in srgb, var(--kind, transparent) 8%, var(--surface));
 }
 .order.editable .order-row {
   grid-template-columns: 24px var(--cols);
@@ -395,7 +395,7 @@ main:has(.plans-page) {
   padding-bottom: 6px;
 }
 .order-row.kind-header {
-  background: color-mix(in srgb, var(--kind) 24%, var(--surface));
+  background: color-mix(in srgb, var(--kind) 16%, var(--surface));
   padding-top: 6px;
   padding-bottom: 6px;
 }
@@ -470,7 +470,7 @@ button.o-name:hover {
 }
 .order-add .btn {
   border-left: 4px solid var(--kind);
-  background: color-mix(in srgb, var(--kind) 15%, var(--surface));
+  background: color-mix(in srgb, var(--kind) 8%, var(--surface));
 }
 .song-links {
   display: inline-flex;
@@ -849,10 +849,10 @@ body.dragging .mx-arrow,
 .mx-item,
 .tile {
   border-left: 4px solid var(--kind);
-  background: color-mix(in srgb, var(--kind) 15%, var(--surface));
+  background: color-mix(in srgb, var(--kind) 8%, var(--surface));
 }
 .mx-item.kind-header {
-  background: color-mix(in srgb, var(--kind) 24%, var(--surface));
+  background: color-mix(in srgb, var(--kind) 16%, var(--surface));
   font-weight: 700;
 }
 .mx-item.drop-before::before {
