@@ -1,5 +1,5 @@
 // Plans: the list of services, and one plan's page (order of service, teams, times, printing).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Empty, Icon, Segmented } from '../components/ui';
 import { addDays, fmtDate, nowIso, todayStr, uid } from '../util';
 import { useSched } from '../sched/store';
@@ -474,6 +474,22 @@ function Order({ plan }: { plan: Plan }) {
 
 // ---------------- printout (laid out like Planning Center's) ----------------
 
+/** Largest text (in points) that keeps the whole plan on one letter page with half-inch margins. */
+function fitOnePage(el: HTMLElement) {
+  const PAGE_W = 7.5 * 96;
+  const PAGE_H = 9.8 * 96; // a little under 10in, since printers round differently
+  el.classList.add('measuring');
+  el.style.width = PAGE_W + 'px';
+  let pt = 10;
+  for (; pt > 5.5; pt -= 0.25) {
+    el.style.fontSize = pt + 'pt';
+    if (el.scrollHeight <= PAGE_H) break;
+  }
+  el.style.fontSize = pt + 'pt';
+  el.style.width = '';
+  el.classList.remove('measuring');
+}
+
 function PlanPrint({ plan }: { plan: Plan }) {
   const { db } = useSvc();
   const { db: sched } = useSched();
@@ -483,8 +499,13 @@ function PlanPrint({ plan }: { plan: Plan }) {
   const groups = plan.date ? servingOn(sched, plan.date).map((g) => ({ ...g, spots: g.spots.filter((s) => s.people.length) })).filter((g) => g.spots.length) : [];
   const times = timesOf(db, plan.id);
   const cols = 2 + NOTE_COLS.length + (t.total ? 1 : 0);
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (ref.current) fitOnePage(ref.current);
+  });
   return (
-    <div className="print-only svc-print">
+    <div className="print-only svc-print" ref={ref}>
+      <style>{'@page { margin: 0.5in; }'}</style>
       <h1>{plan.kind === 'template' ? plan.title : typeName(db, plan)}</h1>
       {plan.date && (
         <h2>
@@ -539,6 +560,7 @@ function PlanPrint({ plan }: { plan: Plan }) {
           {times.map((x) => `${x.label} ${timeDay(plan, x)} ${fmtClock(x.time)}`).join(' · ')}
         </p>
       )}
+      <div className="print-teams">
       {groups.map((g) => (
         <div key={g.team.id} className="print-team">
           <h3>{g.team.name}</h3>
@@ -546,14 +568,13 @@ function PlanPrint({ plan }: { plan: Plan }) {
             {g.spots.map((s) => (
               <div key={s.pos.id}>
                 {s.pos.name !== g.team.name && <b>{s.pos.name}</b>}
-                {s.people.map((a) => (
-                  <span key={a.id}>{a.name}</span>
-                ))}
+                <span>{s.people.map((a) => a.name).join(', ')}</span>
               </div>
             ))}
           </div>
         </div>
       ))}
+      </div>
     </div>
   );
 }

@@ -761,33 +761,47 @@ main:has(.song-card) {
   }
 }
 
-/* printed plan */
+/* printed plan: sizes are in em, so fitOnePage() in plans.tsx can shrink the whole sheet */
 .svc-print {
   color: #000;
-  font-size: 10.5pt;
+  font-size: 9pt;
+  line-height: 1.25;
+}
+.svc-print.measuring {
+  display: block !important;
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  visibility: hidden;
 }
 .svc-print h1 {
-  font-size: 17pt;
+  display: inline;
+  font-size: 1.5em;
 }
 .svc-print h2 {
-  font-size: 12pt;
+  display: inline;
+  font-size: 1.15em;
   font-weight: 400;
-  margin: 2px 0 10px;
+  margin: 0 0 0 0.8em;
+}
+.svc-print p {
+  margin: 0.5em 0 0;
 }
 .svc-print table {
   width: 100%;
+  margin-top: 0.5em;
   border-collapse: collapse;
 }
 .svc-print th,
 .svc-print td {
-  padding: 5px 7px;
+  padding: 0.22em 0.5em;
   text-align: left;
   vertical-align: top;
   border-bottom: 1px solid #ddd;
   white-space: pre-wrap;
 }
 .svc-print th {
-  font-size: 9pt;
+  font-size: 0.85em;
   border-bottom: 1px solid #888;
 }
 .svc-print tr {
@@ -812,25 +826,35 @@ main:has(.song-card) {
 .svc-print .print-total {
   font-weight: 700;
 }
+.print-teams {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15em, 1fr));
+  gap: 0.6em 1.4em;
+  margin-top: 0.8em;
+}
 .print-team {
   break-inside: avoid;
 }
 .print-team h3 {
-  margin: 12px 0 4px;
-  padding-bottom: 2px;
+  margin: 0 0 0.2em;
+  font-size: 1em;
   border-bottom: 1px solid #888;
-}
-.print-team > div {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px 12px;
 }
 .print-team > div > div {
   display: flex;
-  flex-direction: column;
+  gap: 0.5em;
+}
+.print-team b {
+  flex: 0 0 6.5em;
+  font-weight: 600;
+  color: #444;
 }
 @media print {
   main:has(.plan-page) {
     max-width: none;
+    padding: 0;
+  }
+  .page.plan-page {
+    padding: 0;
   }
 }
