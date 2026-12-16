@@ -1719,6 +1719,9 @@ h4.sub {
 }
 
 /* prayer */
+.prayer > .inline-add {
+  margin: 0 0 6px;
+}
 .prayer-list {
   list-style: none;
   margin: 0;

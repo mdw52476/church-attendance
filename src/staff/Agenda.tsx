@@ -401,6 +401,12 @@ function PrayerList() {
 
   return (
     <div className="prayer">
+      <div className="inline-add no-print">
+        <input value={text} placeholder="Add a prayer request" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
+        <button className="btn sm primary" onClick={add} disabled={!text.trim()}>
+          Add
+        </button>
+      </div>
       <ul className="prayer-list">
         {open.map((p) => (
           <li key={p.id}>
@@ -422,12 +428,6 @@ function PrayerList() {
         ))}
         {!open.length && <li className="muted small">No prayer requests yet.</li>}
       </ul>
-      <div className="inline-add no-print">
-        <input value={text} placeholder="Add a prayer request" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
-        <button className="btn sm primary" onClick={add} disabled={!text.trim()}>
-          Add
-        </button>
-      </div>
       {answered.length > 0 && (
         <details className="done-list no-print">
           <summary>Answered prayer ({answered.length})</summary>
