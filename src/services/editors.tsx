@@ -6,7 +6,7 @@ import { useSched } from '../sched/store';
 import { isSunday, sundayOnOrAfter, teamsOf } from '../sched/logic';
 import { useSvc, useUi } from './store';
 import { KINDS, NOTE_COLS, type Item, type Plan, type PlanTime, type Song } from './schema';
-import { copyContents, datedPlans, fmtClock, fmtLength, joinLinks, lastUsed, linkLabel, nameOptions, parseLength, parseLinks, safeUrl, songDates, songOf, splitIds, templatesOf, typesOf, type SongLink } from './logic';
+import { copyContents, datedPlans, fmtClock, fmtLength, joinLinks, lastUsed, linkLabel, nameOptions, parseLength, parseLinks, safeUrl, songDates, songOf, songSelectUrl, splitIds, templatesOf, typesOf, type SongLink } from './logic';
 
 export const niceDate = (d: string) => fmtDate(d, { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -22,6 +22,8 @@ function Field({ label, hint, error, children }: { label: string; hint?: string;
 
 export function SongLinks({ song }: { song: Song }) {
   const links = parseLinks(song.links).map((l) => ({ ...l, url: safeUrl(l.url) })).filter((l) => l.url);
+  const select = songSelectUrl(song.ccli);
+  if (select && !links.some((l) => l.url.includes('songselect.ccli.com'))) links.push({ label: 'SongSelect', url: select });
   if (!links.length) return null;
   return (
     <span className="song-links">
@@ -155,6 +157,16 @@ export function SongEditor({ song, isNew, onClose }: { song: Song; isNew?: boole
           <input value={s.ccli} inputMode="numeric" onChange={(e) => set({ ccli: e.target.value })} />
         </Field>
       </div>
+      {(songSelectUrl(s.ccli) || s.title.trim()) && (
+        <a
+          className="btn sm songselect"
+          href={songSelectUrl(s.ccli) || 'https://songselect.ccli.com/search/results?search=' + encodeURIComponent(s.title.trim())}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <Icon name="link" size={15} /> {songSelectUrl(s.ccli) ? 'Open in SongSelect' : 'Find on SongSelect'}
+        </a>
+      )}
       <div className="field">
         <span>Charts and recordings</span>
         {links.map((l, i) => (

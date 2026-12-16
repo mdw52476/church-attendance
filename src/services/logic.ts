@@ -148,6 +148,11 @@ export const joinLinks = (ls: SongLink[]) =>
       return (label ? label + ' | ' : '') + l.url.trim();
     })
     .join('\n');
+/** The song's page on SongSelect (CCLI's site, where people sign in with the church's own account). '' without a CCLI number. */
+export function songSelectUrl(ccli: string): string {
+  const n = ccli.replace(/[\s#]/g, '').replace(/^ccli/i, '');
+  return /^\d{1,9}$/.test(n) ? 'https://songselect.ccli.com/songs/' + n : '';
+}
 export function linkLabel(l: SongLink) {
   if (l.label) return l.label;
   if (/youtu/.test(l.url)) return 'YouTube';

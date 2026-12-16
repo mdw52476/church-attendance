@@ -90,11 +90,11 @@ const SUNDAY: Line[] = [
 function demoSample(): Record<string, RawRow[]> {
   const raw = (t: SvcTable, rows: object[]) => rows.map((r) => toRawSvc(t, r));
   const sun = sundayOnOrAfter(todayStr());
-  const song = (id: string, title: string, artist: string, keys: string, bpm: string, length: number, lastUsed: string): Song => ({
+  const song = (id: string, title: string, artist: string, keys: string, bpm: string, length: number, lastUsed: string, ccli = ''): Song => ({
     id,
     title,
     artist,
-    ccli: '',
+    ccli,
     keys,
     bpm,
     length,
@@ -108,11 +108,11 @@ function demoSample(): Record<string, RawRow[]> {
     updatedAt: '',
   });
   const songs = [
-    song('so_1', '10,000 Reasons (Bless The Lord)', 'Matt Redman', 'C, E', '72.5', 265, addDays(sun, -119)),
+    song('so_1', '10,000 Reasons (Bless The Lord)', 'Matt Redman', 'C, E', '72.5', 265, addDays(sun, -119), '6016351'),
     song('so_2', 'A Thousand Hallelujahs', 'Brooke Ligertwood', 'A, B, E, G', '68', 300, addDays(sun, -35)),
     song('so_3', 'All Hail King Jesus', 'Jeremy Riddle', 'G', '74', 330, addDays(sun, -261)),
     song('so_4', 'Amazing Grace (My Chains Are Gone)', 'Chris Tomlin', 'C, D', '63', 285, addDays(sun, -112)),
-    song('so_5', 'Great Are You Lord', 'All Sons & Daughters', 'A', '72', 295, ''),
+    song('so_5', 'Great Are You Lord', 'All Sons & Daughters', 'A', '72', 295, '', '6460220'),
     song('so_6', 'Joy To The World (Joyful Joyful)', 'Phil Wickham', 'A', '124', 251, ''),
     song('so_7', 'O Come All Ye Faithful', 'Jeremy Riddle', 'D', '70', 300, ''),
   ];
