@@ -6,6 +6,7 @@ import { useSched } from '../sched/store';
 import { sundayOnOrAfter, warningsFor } from '../sched/logic';
 import { useSvc, useUi } from './store';
 import { useDrag } from './dnd';
+import { PlanCalendar } from './calendar';
 import { KINDS, NOTE_COLS, type Item, type ItemKind, type Plan, type PlanTime } from './schema';
 import { CopyInto, DeletePlan, ItemEditor, NewPlan, PlanDetails, SongLinks, TimeEditor, niceDate } from './editors';
 import { copyContents, datedPlans, fmtClock, fmtLength, itemsOf, newItem, planTitle, safeUrl, servingOn, songOf, sortBefore, splitIds, timeDay, timesOf, timing, typeName } from './logic';
@@ -51,7 +52,7 @@ export function PlansList() {
     );
   };
   return (
-    <div className="page svc-page">
+    <div className="page svc-page plans-page">
       <div className="page-head">
         <h1>Plans</h1>
         <span className="spacer" />
@@ -61,40 +62,45 @@ export function PlansList() {
           </button>
         )}
       </div>
-      <div className="card plan-card">
-        <h3>Upcoming</h3>
-        <ul className="plan-list">
-          {rows.map((r) =>
-            r.plan ? (
-              row(r.plan)
-            ) : (
-              <li key={r.date} className="plan-open">
-                <span className="plan-date">
-                  <b>{fmtDate(r.date, { month: 'short', day: 'numeric' })}</b>
-                  <small>Sun</small>
-                </span>
-                <span className="muted">No plan yet</span>
-                <span className="spacer" />
-                <button className="btn sm" onClick={() => setAdding(r.date)}>
-                  Create
+      <div className="plans-cols">
+        <PlanCalendar onAdd={setAdding} />
+        <div className="plans-main">
+          <div className="card plan-card">
+            <h3>Upcoming</h3>
+            <ul className="plan-list">
+              {rows.map((r) =>
+                r.plan ? (
+                  row(r.plan)
+                ) : (
+                  <li key={r.date} className="plan-open">
+                    <span className="plan-date">
+                      <b>{fmtDate(r.date, { month: 'short', day: 'numeric' })}</b>
+                      <small>Sun</small>
+                    </span>
+                    <span className="muted">No plan yet</span>
+                    <span className="spacer" />
+                    <button className="btn sm" onClick={() => setAdding(r.date)}>
+                      Create
+                    </button>
+                  </li>
+                ),
+              )}
+            </ul>
+            {!rows.length && <Empty>No upcoming plans yet.</Empty>}
+          </div>
+          {past.length > 0 && (
+            <div className="card plan-card">
+              <h3>Past</h3>
+              <ul className="plan-list">{past.slice(0, more).map(row)}</ul>
+              {past.length > more && (
+                <button className="btn sm ghost" onClick={() => setMore(more + 24)}>
+                  Show older plans ({past.length - more})
                 </button>
-              </li>
-            ),
-          )}
-        </ul>
-        {!rows.length && <Empty>No upcoming plans yet.</Empty>}
-      </div>
-      {past.length > 0 && (
-        <div className="card plan-card">
-          <h3>Past</h3>
-          <ul className="plan-list">{past.slice(0, more).map(row)}</ul>
-          {past.length > more && (
-            <button className="btn sm ghost" onClick={() => setMore(more + 24)}>
-              Show older plans ({past.length - more})
-            </button>
+              )}
+            </div>
           )}
         </div>
-      )}
+      </div>
       {adding !== null && <NewPlan date={adding || undefined} onClose={() => setAdding(null)} />}
     </div>
   );

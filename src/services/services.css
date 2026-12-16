@@ -39,6 +39,139 @@ label.check {
   color: var(--danger);
 }
 
+/* plans: calendar beside the list */
+main:has(.plans-page) {
+  max-width: 1180px;
+}
+.plans-cols {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.plans-cols > *,
+.plans-main > .card:first-child {
+  margin-top: 0;
+}
+.cal-toggle {
+  display: none;
+}
+.cal-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.cal-head h3 {
+  flex: 1;
+  margin: 0;
+}
+.icon-btn.flip svg {
+  transform: scaleX(-1);
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.cal-dow {
+  padding: 4px 0;
+  font-size: max(11px, 0.72rem);
+  font-weight: 700;
+  text-align: center;
+  color: var(--muted);
+}
+.cal-day {
+  position: relative;
+  height: 38px;
+  padding: 0 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--text);
+  cursor: pointer;
+}
+.cal-day:disabled {
+  cursor: default;
+}
+.cal-day.other {
+  color: var(--muted);
+  opacity: 0.7;
+}
+.cal-day.has {
+  font-weight: 700;
+}
+.cal-day.today {
+  background: var(--brand-soft);
+}
+.cal-day.on {
+  box-shadow: inset 0 0 0 2px var(--brand-logo);
+}
+@media (hover: hover) {
+  .cal-day:not(:disabled):hover {
+    background: var(--brand-soft);
+  }
+}
+.cal-dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 5px;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+.cal-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--returning);
+}
+.cal-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+}
+.cal-list button {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  margin: 2px 0;
+  padding: 5px 8px 5px 10px;
+  border: 0;
+  border-left: 3px solid var(--returning);
+  border-radius: 0 8px 8px 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cal-list button:hover {
+  background: var(--surface-2);
+}
+.cal-list button.past {
+  border-left-color: var(--line-2);
+  color: var(--text-2);
+}
+.cal-list button > span {
+  min-width: 0;
+}
+.cal-list b {
+  display: block;
+}
+.cal-list small {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.cal-none {
+  margin: 0;
+}
+
 /* plans list */
 .plan-list,
 .time-list {
@@ -735,8 +868,38 @@ body.dragging .mx-arrow,
 }
 
 @media (max-width: 760px) {
-  .plan-cols {
+  .plan-cols,
+  .plans-cols {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* the calendar folds up on phones so the next plans come first */
+  .cal-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 700;
+    color: inherit;
+    cursor: pointer;
+  }
+  .cal-toggle .icon:last-child {
+    transform: rotate(90deg);
+  }
+  .plan-cal.open .cal-toggle .icon:last-child {
+    transform: rotate(-90deg);
+  }
+  .plan-cal:not(.open) .cal-body {
+    display: none;
+  }
+  .plan-cal.open .cal-body {
+    margin-top: 12px;
+  }
+  .cal-day {
+    height: 44px;
   }
   .plan-tabs {
     display: block;
