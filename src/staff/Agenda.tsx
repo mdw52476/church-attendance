@@ -388,7 +388,8 @@ function PrayerList() {
   const [editing, setEditing] = useState<Prayer | null>(null);
   const [answering, setAnswering] = useState<Prayer | null>(null);
   const [note, setNote] = useState('');
-  const open = db.Prayer.filter((p) => !p.answeredOn).sort((a, b) => a.addedOn.localeCompare(b.addedOn) || a.id.localeCompare(b.id));
+  // Newest first. Rows are stored in the order they were added, so reversing settles same-day ties.
+  const open = db.Prayer.filter((p) => !p.answeredOn).reverse().sort((a, b) => b.addedOn.localeCompare(a.addedOn));
   const answered = db.Prayer.filter((p) => p.answeredOn).sort((a, b) => b.answeredOn.localeCompare(a.answeredOn));
 
   const add = () => {
