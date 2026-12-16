@@ -8,7 +8,7 @@ export const SCHED_SCHEMA = {
   SchedPositions: { id: 'string', teamId: 'string', name: 'string', slots: 'number', sort: 'number', active: 'bool' },
   SchedRoster: { id: 'string', teamId: 'string', personKey: 'string', name: 'string', positions: 'string', frequency: 'string', notes: 'string', active: 'bool' },
   SchedAway: { id: 'string', personKey: 'string', name: 'string', from: 'string', to: 'string', note: 'string', updatedBy: 'string', updatedAt: 'string' },
-  SchedAssign: { id: 'string', date: 'string', teamId: 'string', positionId: 'string', personKey: 'string', name: 'string', note: 'string', updatedBy: 'string', updatedAt: 'string' },
+  SchedAssign: { id: 'string', date: 'string', teamId: 'string', positionId: 'string', personKey: 'string', name: 'string', note: 'string', updatedBy: 'string', updatedAt: 'string', status: 'string', statusBy: 'string', statusAt: 'string' },
   SchedDates: { id: 'string', date: 'string', title: 'string', notes: 'string', extra: 'bool', updatedBy: 'string', updatedAt: 'string' },
   SchedCoordinators: { id: 'string', name: 'string', personKey: 'string', teams: 'string', codeHash: 'string', codeHint: 'string', active: 'bool', createdBy: 'string', createdAt: 'string' },
   SchedConfig: { id: 'string', value: 'string' },
@@ -32,7 +32,8 @@ export interface Position { id: string; teamId: string; name: string; slots: num
 /** personKey: a People id from the attendance list, or "n:<name>" for someone typed in. */
 export interface RosterEntry { id: string; teamId: string; personKey: string; name: string; positions: string; frequency: Frequency; notes: string; active: boolean }
 export interface Away { id: string; personKey: string; name: string; from: string; to: string; note: string; updatedBy: string; updatedAt: string }
-export interface Assignment { id: string; date: string; teamId: string; positionId: string; personKey: string; name: string; note: string; updatedBy: string; updatedAt: string }
+/** status: 'confirmed', or blank until they say yes. */
+export interface Assignment { id: string; date: string; teamId: string; positionId: string; personKey: string; name: string; note: string; updatedBy: string; updatedAt: string; status: string; statusBy: string; statusAt: string }
 /** One row per service date that has a title/notes, plus special services (extra = not a Sunday). */
 export interface ServiceDate { id: string; date: string; title: string; notes: string; extra: boolean; updatedBy: string; updatedAt: string }
 export interface Coordinator { id: string; name: string; personKey: string; teams: string; codeHash: string; codeHint: string; active: boolean; createdBy: string; createdAt: string }

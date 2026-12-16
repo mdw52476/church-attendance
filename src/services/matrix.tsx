@@ -3,8 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Empty, Icon, Segmented } from '../components/ui';
 import { CellInput } from '../staff/parts';
 import { fmtDate, todayStr, uid } from '../util';
-import { useSched } from '../sched/store';
-import { isSunday, warningsFor } from '../sched/logic';
+import { usePerms, useSched } from '../sched/store';
+import { canEdit as canSchedule, isSunday, warningsFor } from '../sched/logic';
+import { ConfirmMark, Needed, neededIn } from '../sched/status';
 import { useSvc, useUi } from './store';
 import { useDrag } from './dnd';
 import { KINDS, type Item, type ItemKind, type Plan } from './schema';
@@ -92,6 +93,7 @@ export function Matrix() {
   const { db, save } = useSvc();
   const { db: sched, save: saveSched } = useSched();
   const { canEdit, navigate, toast } = useUi();
+  const perms = usePerms();
   const [view, setViewState] = useState(loadView);
   const [across, setAcross] = useState<'move' | 'copy'>('copy');
   const [edit, setEdit] = useState<{ item: Item; isNew: boolean; plan: Plan } | null>(null);
@@ -269,15 +271,20 @@ export function Matrix() {
                   </>,
                   (p) => {
                     const people = serving.get(p.id)?.find((x) => x.team.id === g.team.id)?.spots.find((x) => x.pos.id === s.pos.id)?.people ?? [];
-                    return people.map((a) => {
-                      const w = canEdit && p.date >= today ? warningsFor(sched, a) : [];
-                      return (
-                        <span key={a.id} className="mx-name" title={w.join('\n')}>
-                          {a.name}
-                          {w.length > 0 && ' ⚠'}
-                        </span>
-                      );
-                    });
+                    return (
+                      <>
+                        {people.map((a) => {
+                          const w = canEdit && p.date >= today ? warningsFor(sched, a) : [];
+                          return (
+                            <span key={a.id} className="mx-name" title={w.join('\n')}>
+                              {a.name}
+                              {w.length > 0 && ' ⚠'} <ConfirmMark a={a} editable={canEdit && canSchedule(perms, g.team.id)} />
+                            </span>
+                          );
+                        })}
+                        {p.date >= today && <Needed n={neededIn(s.pos, people.length)} onClick={canEdit ? () => navigate('/sched?date=' + p.date) : undefined} />}
+                      </>
+                    );
                   },
                   s.pos.id,
                 ),

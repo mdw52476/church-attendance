@@ -6,6 +6,7 @@ import { Confirm, Empty, FilterChip, Icon, Modal, SearchBox } from '../component
 import { CellInput } from '../staff/parts';
 import { addDays, displayName, matchesSearch, nowIso, todayStr, uid } from '../util';
 import { useSched, usePerms } from './store';
+import { ConfirmMark, Needed, isConfirmed, neededIn } from './status';
 import { DEFAULT_ADMINS, FREQUENCIES, type Assignment, type Coordinator, type Frequency, type Position, type RosterEntry, type Team } from './schema';
 import {
   adminNames,
@@ -17,6 +18,7 @@ import {
   candidates,
   label,
   longDate,
+  newAssignment,
   positionsOf,
   rosterFor,
   rosterPositions,
@@ -72,7 +74,7 @@ function useAssign() {
     /** Puts someone in a spot (and on the team's roster if they weren't). Warns if they're already serving that day. */
     add: async (date: string, team: Team, pos: Position, key: string, name: string) => {
       const also = alsoScheduled(db, db.SchedAssign, date, key, team.id);
-      const a: Assignment = { id: uid('as'), date, teamId: team.id, positionId: pos.id, personKey: key, name, note: '', updatedBy: '', updatedAt: '' };
+      const a = newAssignment(date, team, pos, key, name);
       const onRoster = db.SchedRoster.find((r) => r.teamId === team.id && r.personKey === key);
       await save('SchedAssign', a);
       if (!onRoster) await save('SchedRoster', { id: uid('ro'), teamId: team.id, personKey: key, name, positions: pos.id, frequency: 'monthly', notes: '', active: true });
@@ -148,6 +150,7 @@ function SpotEditor({ date, team, pos, onClose }: { date: string; team: Team; po
             {now.map((a) => (
               <li key={a.id}>
                 <b>{a.name}</b>
+                <ConfirmMark a={a} editable />
                 {warningsFor(db, a).map((w) => (
                   <Warn key={w}>{w}</Warn>
                 ))}
@@ -216,24 +219,26 @@ function SpotEditor({ date, team, pos, onClose }: { date: string; team: Team; po
 function Spot({ date, team, pos, editable, onOpen }: { date: string; team: Team; pos: Position; editable: boolean; onOpen: () => void }) {
   const { db } = useSched();
   const list = assigned(db, date, pos.id);
-  const open = pos.slots > 0 ? pos.slots - list.length : list.length ? 0 : 1;
+  const open = date < todayStr() ? 0 : neededIn(pos, list.length);
   return (
     <div className="spot">
       {list.map((a) => {
         const w = warningsFor(db, a);
         return (
-          <span key={a.id} className={`spot-name ${w.length ? 'warn' : ''}`} title={w.join('\n')}>
-            {a.name}
-            {w.length > 0 && <small>⚠ {w.join(' · ')}</small>}
+          <span key={a.id} className="spot-person">
+            <span className={`spot-name ${w.length ? 'warn' : ''}`} title={w.join('\n')}>
+              {a.name}
+              {w.length > 0 && <small>⚠ {w.join(' · ')}</small>}
+            </span>
+            <ConfirmMark a={a} editable={editable} />
           </span>
         );
       })}
-      {editable ? (
-        <button className={`spot-add ${open > 0 ? 'open' : ''}`} onClick={onOpen}>
-          {open > 0 ? (pos.slots > 1 && list.length === 0 ? `+ Needs ${pos.slots}` : '+ Needs someone') : list.length ? 'Change' : '+ Add'}
+      <Needed n={open} onClick={editable ? onOpen : undefined} />
+      {editable && (open <= 0 || list.length > 0) && (
+        <button className="spot-add" onClick={onOpen}>
+          {list.length ? 'Change' : '+ Add'}
         </button>
-      ) : (
-        open > 0 && <span className="spot-empty">Open</span>
       )}
     </div>
   );
@@ -256,9 +261,12 @@ function SundayView({ date: asked, navigate }: { date: string; navigate: Nav }) 
   const [suggesting, setSuggesting] = useState(false);
   let filled = 0;
   let need = 0;
+  let waiting = 0;
   for (const t of teams)
     for (const p of positionsOf(db, t.id)) {
-      const n = assigned(db, date, p.id).length;
+      const on = assigned(db, date, p.id);
+      const n = on.length;
+      waiting += on.filter((a) => !isConfirmed(a)).length;
       const want = p.slots > 0 ? p.slots : 1;
       need += want;
       filled += Math.min(n, want);
@@ -277,6 +285,7 @@ function SundayView({ date: asked, navigate }: { date: string; navigate: Nav }) 
           <span className="muted small">
             {info?.extra ? 'Special service · ' : ''}
             {filled} of {need} spots filled
+            {date >= today && filled > 0 && (waiting ? ` · ${waiting} to confirm` : ' · everyone confirmed')}
           </span>
         </div>
         <button className="icon-btn" aria-label="Next date" onClick={() => navigate('/sched?date=' + next)}>
@@ -507,7 +516,7 @@ function PeopleView({ navigate }: { navigate: Nav }) {
                   <button className="link" onClick={() => navigate('/sched?date=' + a.date)}>
                     {shortDate(a.date)}
                   </button>{' '}
-                  {label(db, a)}
+                  {label(db, a)} <ConfirmMark a={a} editable={canEdit(perms, a.teamId)} />
                   {warningsFor(db, a).map((w) => (
                     <Warn key={w}>{w}</Warn>
                   ))}
@@ -1033,7 +1042,7 @@ export function SchedOverview({ from, weeks = 8, past = 4, onOpen }: { from: str
                         return (
                           <div key={a.id} title={w.join('\n') || undefined}>
                             {a.name}
-                            {w.length > 0 && ' ⚠'}
+                            {w.length > 0 && ' ⚠'} <ConfirmMark a={a} small />
                           </div>
                         );
                       })}

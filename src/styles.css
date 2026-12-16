@@ -49,6 +49,10 @@
   --nonreg-soft: #fbe7d6;
   --nonreg-ink: #8a4410;
 
+  --needed-soft: #fbe4e1;
+  --needed-ink: #a3221c;
+  --needed-line: #dd8f88;
+
   --chart-bar: #6a8d7b;
   --radius: 12px;
   --tabbar-h: 62px;
@@ -91,6 +95,9 @@
     --returning-ink: #9dbcf5;
     --nonreg-soft: #3e2a17;
     --nonreg-ink: #f2b47d;
+    --needed-soft: #472020;
+    --needed-ink: #f6aaa3;
+    --needed-line: #8a3f3a;
     --chart-bar: #8fb8a4;
     color-scheme: dark;
 }
@@ -2270,12 +2277,86 @@ h4.sub {
   font-size: 0.92rem;
   line-height: 1.3;
 }
+.spot-person {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+/* confirmed (green check), needs confirmed (yellow), needed (red) */
+.confirm-mark,
+.needed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 22px;
+  padding: 1px 8px;
+  border: 0;
+  border-radius: 11px;
+  font: inherit;
+  font-size: max(11px, 0.78rem);
+  font-weight: 600;
+  white-space: nowrap;
+  vertical-align: middle;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.confirm-mark.yes {
+  width: 22px;
+  padding: 0;
+  background: var(--ok);
+  color: #fff;
+}
+.confirm-mark.yes svg {
+  stroke-width: 3.5;
+}
+.confirm-mark.no {
+  background: var(--infant-soft);
+  color: var(--infant-ink);
+}
+.confirm-mark.small {
+  width: 10px;
+  min-height: 10px;
+  padding: 0;
+  background: var(--infant);
+}
+.needed {
+  background: var(--needed-soft);
+  color: var(--needed-ink);
+}
+button.confirm-mark,
+button.needed {
+  cursor: pointer;
+}
+button.confirm-mark.no {
+  box-shadow: inset 0 0 0 1px var(--infant);
+}
+button.needed {
+  box-shadow: inset 0 0 0 1px var(--needed-line);
+}
+@media (hover: hover) {
+  button.confirm-mark:hover,
+  button.needed:hover {
+    filter: brightness(0.94);
+  }
+}
+/* bigger to tap on phones */
+@media (pointer: coarse) {
+  button.confirm-mark,
+  button.needed {
+    min-height: 30px;
+    border-radius: 15px;
+  }
+  button.confirm-mark.yes {
+    width: 30px;
+  }
+}
 .spot-name.warn {
-  background: #fff4d6;
-  box-shadow: inset 0 0 0 1px #e9b82c;
+  background: var(--nonreg-soft);
+  box-shadow: inset 0 0 0 1px var(--nonreg);
 }
 .spot-name small {
-  color: #7a5800;
+  color: var(--nonreg-ink);
   font-size: max(11px, 0.75rem);
 }
 .spot-add {
@@ -2288,18 +2369,8 @@ h4.sub {
   color: var(--text-2);
   cursor: pointer;
 }
-.spot-add.open {
-  color: var(--brand-2);
-  border-color: var(--brand);
-  font-weight: 600;
-}
 .spot-add:hover {
   background: var(--surface-2);
-}
-.spot-empty {
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-style: italic;
 }
 .sched-warn {
   display: inline-block;

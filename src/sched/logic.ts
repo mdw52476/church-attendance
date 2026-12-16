@@ -130,7 +130,7 @@ export function warningsFor(db: SchedDB, a: Assignment): string[] {
 }
 
 export function newAssignment(date: string, team: Team, pos: Position, key: string, name: string): Assignment {
-  return { id: uid('as'), date, teamId: team.id, positionId: pos.id, personKey: key, name, note: '', updatedBy: '', updatedAt: '' };
+  return { id: uid('as'), date, teamId: team.id, positionId: pos.id, personKey: key, name, note: '', updatedBy: '', updatedAt: '', status: '', statusBy: '', statusAt: '' };
 }
 
 const days = (a: string, b: string) => Math.round(Math.abs(parseDate(a).getTime() - parseDate(b).getTime()) / 86400000);

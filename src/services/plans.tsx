@@ -2,8 +2,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Empty, Icon, Segmented } from '../components/ui';
 import { addDays, fmtDate, nowIso, todayStr, uid } from '../util';
-import { useSched } from '../sched/store';
-import { sundayOnOrAfter, warningsFor } from '../sched/logic';
+import { usePerms, useSched } from '../sched/store';
+import { canEdit as canSchedule, sundayOnOrAfter, warningsFor } from '../sched/logic';
+import { ConfirmMark, Needed, neededIn } from '../sched/status';
 import { useSvc, useUi } from './store';
 import { useDrag } from './dnd';
 import { PlanCalendar } from './calendar';
@@ -292,6 +293,8 @@ function Times({ plan }: { plan: Plan }) {
 function Teams({ plan }: { plan: Plan }) {
   const { db: sched } = useSched();
   const { canEdit, navigate } = useUi();
+  const perms = usePerms();
+  const past = plan.date < todayStr();
   const groups = servingOn(sched, plan.date);
   return (
     <div className="card plan-teams">
@@ -314,13 +317,17 @@ function Teams({ plan }: { plan: Plan }) {
                   {people.map((a) => {
                     const w = canEdit ? warningsFor(sched, a) : [];
                     return (
-                      <span key={a.id} title={w.join('\n')}>
+                      <span key={a.id} className="serving" title={w.join('\n')}>
                         {a.name}
-                        {w.length > 0 && ' ⚠'}
+                        {w.length > 0 && ' ⚠'} <ConfirmMark a={a} editable={canEdit && canSchedule(perms, team.id)} />
                       </span>
                     );
                   })}
-                  {!people.length && <span className="muted">—</span>}
+                  {past ? (
+                    !people.length && <span className="muted">—</span>
+                  ) : (
+                    <Needed n={neededIn(pos, people.length)} onClick={canEdit ? () => navigate('/sched?date=' + plan.date) : undefined} />
+                  )}
                 </dd>
               </div>
             ))}

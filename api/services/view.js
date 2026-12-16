@@ -13,7 +13,7 @@ const SHOW = {
   SvcSongs: ['id', 'title', 'artist', 'ccli', 'keys', 'bpm', 'length', 'themes', 'links', 'notes', 'lastUsed', 'active'],
   SchedTeams: ['id', 'name', 'kind', 'sort', 'active'],
   SchedPositions: ['id', 'teamId', 'name', 'slots', 'sort', 'active'],
-  SchedAssign: ['id', 'date', 'teamId', 'positionId', 'name'],
+  SchedAssign: ['id', 'date', 'teamId', 'positionId', 'name', 'status'],
   SchedDates: ['id', 'date', 'title', 'extra'],
 };
 

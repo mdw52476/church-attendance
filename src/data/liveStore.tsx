@@ -31,7 +31,8 @@ export interface LiveValue<DB extends AnyDB> {
   user: string;
   reload(quiet?: boolean): Promise<void>;
   /** Saves a row. For an existing row pass the fields that changed; only those are written. */
-  save<T extends keyof DB & string>(table: T, row: DB[T][number], fields?: (keyof DB[T][number])[]): Promise<void>;
+  /** byField: put who saved it there, and leave updatedBy/updatedAt alone. */
+  save<T extends keyof DB & string>(table: T, row: DB[T][number], fields?: (keyof DB[T][number])[], byField?: keyof DB[T][number]): Promise<void>;
   saveMany<T extends keyof DB & string>(table: T, rows: DB[T][number][]): Promise<void>;
   remove(table: keyof DB & string, id: string): Promise<void>;
   removeMany(table: keyof DB & string, ids: string[]): Promise<void>;
@@ -180,12 +181,13 @@ export function createLiveStore<DB extends AnyDB>(opts: {
         configured: !!backend,
         user: backend?.userEmail() ?? '',
         reload,
-        save: async (table, row, fields) => {
+        save: async (table, row, fields, byField) => {
           if (!backend) return;
           const isNew = !(dbRef.current as AnyDB)[table].some((r) => r.id === row.id);
           const stamped = { ...row } as Record<string, unknown>;
           const f = fields ? [...(fields as string[])] : undefined;
-          if ('updatedAt' in opts.schema[table]) {
+          if (byField) stamped[byField as string] = backend.userEmail();
+          else if ('updatedAt' in opts.schema[table]) {
             stamped.updatedAt = nowIso();
             stamped.updatedBy = backend.userEmail();
             f?.push('updatedAt', 'updatedBy');

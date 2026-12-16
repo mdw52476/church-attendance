@@ -98,7 +98,7 @@ function demoSample(): Record<string, RawRow[]> {
     ['team_cleaning', 'Schmidt family', [], 'monthly'],
     ['team_cleaning', 'Hart family', [], 'monthly'],
   ];
-  const as = (i: number, date: string, teamId: string, positionId: string, name: string) => ({ id: `as_demo${i}`, date, teamId, positionId, personKey: typedKey(name), name, note: '', updatedBy: 'Demo', updatedAt: '' });
+  const as = (i: number, date: string, teamId: string, positionId: string, name: string, status = '') => ({ id: `as_demo${i}`, date, teamId, positionId, personKey: typedKey(name), name, note: '', updatedBy: 'Demo', updatedAt: '', status, statusBy: status && 'Demo', statusAt: '' });
   return {
     SchedTeams: raw('SchedTeams', teams),
     SchedPositions: raw('SchedPositions', positions),
@@ -109,14 +109,14 @@ function demoSample(): Record<string, RawRow[]> {
     SchedAway: raw('SchedAway', [{ id: 'aw_demo1', personKey: typedKey('Kaitlyn'), name: 'Kaitlyn', from: addDays(sun, -2), to: addDays(sun, 3), note: 'Out of town', updatedBy: 'Demo', updatedAt: '' }]),
     SchedAssign: raw('SchedAssign', [
       as(1, sun, 'team_service', 'pos_service_1', 'Tonya'),
-      as(2, sun, 'team_service', 'pos_service_2', 'Matt'),
-      as(3, sun, 'team_worship', 'pos_worship_1', 'Brandon'),
+      as(2, sun, 'team_service', 'pos_service_2', 'Matt', 'confirmed'),
+      as(3, sun, 'team_worship', 'pos_worship_1', 'Brandon', 'confirmed'),
       as(4, sun, 'team_worship', 'pos_worship_2', 'Ramiah'),
       as(5, sun, 'team_media', 'pos_media_1', 'Nick'),
       as(6, sun, 'team_media', 'pos_media_2', 'Mike'),
       as(7, sun, 'team_kids', 'pos_kids_1', 'Tonya'),
       as(8, sun, 'team_kids', 'pos_kids_2', 'Kaitlyn'),
-      as(9, sun, 'team_nursery', 'pos_nursery_1', 'Nelle'),
+      as(9, sun, 'team_nursery', 'pos_nursery_1', 'Nelle', 'confirmed'),
       as(10, sun, 'team_nursery', 'pos_nursery_1', 'Carrie'),
       as(11, sun, 'team_cleaning', 'pos_cleaning_1', 'Reed family'),
       as(12, next, 'team_service', 'pos_service_2', 'Matt'),

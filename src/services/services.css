@@ -867,6 +867,20 @@ body.dragging .mx-arrow,
 .mx-name {
   display: block;
 }
+.mx-name + .mx-name,
+.mx-name + .needed {
+  margin-top: 4px;
+}
+.serving {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+}
+.plan-team dd {
+  align-items: flex-start;
+  gap: 4px;
+}
 
 @media (max-width: 760px) {
   .plan-cols,
