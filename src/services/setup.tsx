@@ -4,11 +4,23 @@ import { Empty, Icon } from '../components/ui';
 import { CellInput } from '../staff/parts';
 import { nowIso, uid } from '../util';
 import { useSvc, useUi } from './store';
+import { ImportPlanningCenter, type PcExport } from './importPlanningCenter';
 import { itemsOf, templatesOf, typeName } from './logic';
 
 export function Setup() {
   const { db, save } = useSvc();
-  const { navigate, setPreview } = useUi();
+  const { navigate, setPreview, toast } = useUi();
+  const [file, setFile] = useState<PcExport | null>(null);
+  const openFile = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      if (!Array.isArray(j.songs) || !Array.isArray(j.serviceTypes)) throw new Error();
+      setFile(j);
+    } catch {
+      toast("That isn't a Planning Center export file. Pick planning-center-export.json.", 'error');
+    }
+  };
   const [busy, setBusy] = useState(false);
   const templates = templatesOf(db);
   const types = [...db.SvcTypes].sort((a, b) => Number(b.active) - Number(a.active) || a.sort - b.sort);
@@ -63,6 +75,23 @@ export function Setup() {
           <Icon name="plus" size={16} /> Add a service
         </button>
       </div>
+      <div className="card">
+        <h3>Planning Center</h3>
+        <p className="muted small">Bring in songs, templates and plans from the planning-center-export.json file. You'll see what it adds first.</p>
+        <label className="btn">
+          <Icon name="upload" size={16} /> Choose the export file
+          <input
+            type="file"
+            accept=".json,application/json"
+            hidden
+            onChange={(e) => {
+              openFile(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+        </label>
+      </div>
+      {file && <ImportPlanningCenter file={file} onClose={() => setFile(null)} />}
       {setPreview && (
         <div className="card">
           <h3>Volunteers' view</h3>
