@@ -18,14 +18,14 @@ const live = createLiveStore<SchedDB & Record<string, { id: string }[]>>({
 export const useSched = live.useLive;
 export const DEMO_KEY = 'ca.demoSched';
 
-export function SchedProvider({ demo, sheetId, active, onError, children }: { demo: boolean; sheetId: string; active: boolean; onError: (msg: string) => void; children: ReactNode }) {
+export function SchedProvider({ demo, sheetId, backend: given, active, onError, children }: { demo: boolean; sheetId: string; backend?: LiveBackend; active: boolean; onError: (msg: string) => void; children: ReactNode }) {
   const backend = useMemo<LiveBackend | null>(
-    () => (demo ? new LocalBackend(DEMO_KEY, live.tables, demoSample) : sheetId ? new SheetsBackend(sheetId, SCHED_SCHEMA) : null),
-    [demo, sheetId],
+    () => given ?? (demo ? new LocalBackend(DEMO_KEY, live.tables, demoSample) : sheetId ? new SheetsBackend(sheetId, SCHED_SCHEMA) : null),
+    [demo, sheetId, given],
   );
   return (
     <live.Provider backend={backend} active={active} onError={onError}>
-      <SeedTeams />
+      {!given && <SeedTeams />}
       {children}
     </live.Provider>
   );
@@ -54,6 +54,7 @@ export function usePerms(): Perms {
       const me = db.SchedCoordinators.find((c) => c.id === getCoordinatorId() && c.active);
       return { name: user, staff: false, admin: false, teams: new Set(me ? me.teams.split(';').map((s) => s.trim()).filter(Boolean) : []) };
     }
+    if (role === 'team' && user !== 'Demo') return { name: user, staff: false, admin: false, teams: new Set() };
     const admins = adminNames(db, DEFAULT_ADMINS);
     const admin = role === 'local' || user === 'Demo' || admins.some((a) => nameMatches(user, a));
     return { name: user, staff: true, admin, teams: 'all' };

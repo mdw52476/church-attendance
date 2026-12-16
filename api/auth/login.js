@@ -2,6 +2,7 @@ import { SESSION_COOKIE, configured, coordinatorForCode, json, passcodeRole, pas
 
 // POST { name, passcode } → signs this device in (stays signed in until sign-out or the passcode changes).
 // The church passcode signs in a volunteer; the staff passcode signs in staff (Attendance + Staff Meetings).
+// The team passcode (band, vocals, tech, hosts) opens Services to look at only.
 // A scheduler coordinator's own code signs them in to the Scheduler, under the name an admin gave them.
 export default async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'method_not_allowed' });

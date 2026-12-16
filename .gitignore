@@ -4,3 +4,6 @@ dist
 *.local
 
 .vercel
+
+# Planning Center export (church data)
+planning-center-export.json

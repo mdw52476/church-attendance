@@ -88,6 +88,27 @@ dropdown next to "FC Hub" in the header. Only people signed in with the staff pa
    accounts and the **staff** sheet with the second account only. Without this, volunteers never see
    Staff Meetings in the app, but the app's Google account can technically reach both sheets.
 
+## 3d. Services (plans, songs and the Matrix)
+
+**Services** plans each service: the order, songs, times and notes. Staff and any coordinator whose
+teams include Worship can edit; other coordinators can look. Who's serving comes from the Scheduler.
+The app adds its tabs (starting with `Svc`) to the attendance sheet by itself the first time staff
+open Services.
+
+Band, vocals, tech and hosts can look at plans and songs on their phones, and nothing else:
+
+1. In Vercel → Settings → Environment Variables add `TEAM_PASSCODE` (mark it Sensitive, and make it
+   different from the other passcodes), then redeploy.
+2. They sign in with their name + that passcode. Their devices never get access to the Google Sheet;
+   the server sends them only plans, songs and who's serving. Changes take up to about 35 seconds to
+   reach them.
+
+Changing `TEAM_PASSCODE` signs out those devices only. Removing it turns this sign-in off.
+
+To bring songs, templates and plans over from Planning Center, run `npm run export-planning-center`
+on your own computer. It asks for a Planning Center personal access token, only reads, and saves
+`planning-center-export.json` in this folder (git ignores it).
+
 ## 4. Connect the app to your sheet
 
 Edit `public/config.json`:

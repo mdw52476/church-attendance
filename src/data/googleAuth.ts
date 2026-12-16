@@ -69,7 +69,7 @@ export function isServerMode() {
   return mode === 'server';
 }
 
-/** Asks the server for a fresh token. Returns null when signed out. Throws if the server isn't usable. */
+/** Asks the server for a fresh token. Returns null when signed out, '' for the team role (no sheet access). Throws if the server isn't usable. */
 async function serverToken(): Promise<string | null> {
   const r = await fetch('/api/auth/token', { cache: 'no-store', credentials: 'same-origin' });
   const isJson = (r.headers.get('content-type') || '').includes('application/json');
@@ -80,16 +80,17 @@ async function serverToken(): Promise<string | null> {
     throw new AuthError(`Couldn't connect to Google Sheets: ${j.message || j.error || r.status}`);
   }
   const j = await r.json();
-  store(j.access_token, j.expires_in);
+  if (j.role === 'team') clearToken();
+  else store(j.access_token, j.expires_in);
   setEmail(j.name);
   try {
     localStorage.setItem('ca.account', j.account || '');
-    localStorage.setItem('ca.role', j.role === 'staff' || j.role === 'coordinator' ? j.role : 'volunteer');
+    localStorage.setItem('ca.role', j.role === 'staff' || j.role === 'coordinator' || j.role === 'team' ? j.role : 'volunteer');
     localStorage.setItem('ca.cid', j.cid || '');
   } catch {
     /* ignore */
   }
-  return j.access_token;
+  return j.access_token || '';
 }
 
 /** The church's service account email (share sheets with this address). Server mode only. */
@@ -111,12 +112,12 @@ export function isStaff() {
   }
 }
 
-/** Who's signed in: staff passcode, church passcode, a coordinator's own code, or (on your own computer) Google sign-in. */
-export function getRole(): 'staff' | 'volunteer' | 'coordinator' | 'local' {
+/** Who's signed in: staff passcode, church passcode, team passcode (Services, view only), a coordinator's own code, or (on your own computer) Google sign-in. */
+export function getRole(): 'staff' | 'volunteer' | 'coordinator' | 'team' | 'local' {
   if (mode !== 'server') return 'local';
   try {
     const r = localStorage.getItem('ca.role');
-    return r === 'staff' || r === 'coordinator' ? r : 'volunteer';
+    return r === 'staff' || r === 'coordinator' || r === 'team' ? r : 'volunteer';
   } catch {
     return 'volunteer';
   }
@@ -143,7 +144,7 @@ export async function passcodeSignIn(name: string, passcode: string): Promise<vo
   if (r.status === 400) throw new Error('Please enter your name.');
   if (!r.ok) throw new Error("Sign-in isn't set up on the server yet.");
   const t = await serverToken();
-  if (!t) throw new Error('Sign-in did not stick. Make sure cookies are allowed for this site.');
+  if (t === null) throw new Error('Sign-in did not stick. Make sure cookies are allowed for this site.');
 }
 
 /**
@@ -154,8 +155,8 @@ export async function initAuth(): Promise<{ server: boolean; signedIn: boolean }
   try {
     const t = await serverToken();
     mode = 'server';
-    if (!t) clearToken();
-    return { server: true, signedIn: !!t };
+    if (t === null) clearToken();
+    return { server: true, signedIn: t !== null };
   } catch {
     mode = 'browser';
     return { server: false, signedIn: hasValidToken() };

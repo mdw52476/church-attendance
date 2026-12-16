@@ -15,6 +15,8 @@
 //   GOOGLE_SERVICE_ACCOUNT_JSON  the service account's JSON key file contents (Sensitive)
 //   APP_PASSCODE                 the church passcode volunteers type to sign in (Sensitive)
 //   STAFF_PASSCODE               the staff passcode (opens Attendance + Staff Meetings) (Sensitive)
+//   TEAM_PASSCODE                optional: for band, vocals, tech and hosts. Opens Services to look at only;
+//                                these devices never get a Google access token (see services/view.js). (Sensitive)
 //   GOOGLE_STAFF_SERVICE_ACCOUNT_JSON  optional: a second service account used only by staff devices.
 //                                If set, share the staff sheet with ONLY this account (and the attendance
 //                                sheet with both) so volunteer devices can't reach staff data at all.
@@ -43,7 +45,8 @@ export function serviceAccount(which = 'main') {
   }
 }
 
-const passcode = (role = 'volunteer') => ((role === 'staff' ? process.env.STAFF_PASSCODE : process.env.APP_PASSCODE) || '').trim();
+const PASSCODE_ENV = { staff: 'STAFF_PASSCODE', team: 'TEAM_PASSCODE', volunteer: 'APP_PASSCODE' };
+const passcode = (role = 'volunteer') => (process.env[PASSCODE_ENV[role]] || '').trim();
 
 export function configured() {
   return !!(serviceAccount() && passcode());
@@ -59,7 +62,7 @@ function key() {
 
 /** Short fingerprint of the current passcode; stored in the cookie so changing the passcode signs everyone out. */
 export function passcodeVersion(role = 'volunteer') {
-  return crypto.createHash('sha256').update((role === 'staff' ? 'spv:' : 'pv:') + passcode(role)).digest('hex').slice(0, 16);
+  return crypto.createHash('sha256').update({ staff: 'spv:', team: 'tpv:', volunteer: 'pv:' }[role] + passcode(role)).digest('hex').slice(0, 16);
 }
 
 function sameSecret(attempt, secret) {
@@ -68,10 +71,11 @@ function sameSecret(attempt, secret) {
   return crypto.timingSafeEqual(a, b) && secret !== '';
 }
 
-/** 'staff', 'volunteer', or null for a wrong passcode. */
+/** 'staff', 'volunteer', 'team', or null for a wrong passcode. */
 export function passcodeRole(attempt) {
   if (sameSecret(attempt, passcode('staff'))) return 'staff';
   if (sameSecret(attempt, passcode('volunteer'))) return 'volunteer';
+  if (sameSecret(attempt, passcode('team'))) return 'team';
   return null;
 }
 
@@ -111,7 +115,8 @@ export function currentSession(req) {
   const s = unseal(readCookie(req, SESSION_COOKIE));
   if (!s || !s.name) return null;
   if (s.role === 'coordinator') return s.cid && s.ch ? s : null;
-  const role = s.role === 'staff' ? 'staff' : 'volunteer';
+  const role = s.role === 'staff' || s.role === 'team' ? s.role : 'volunteer';
+  if (role === 'team' && !passcode('team')) return null; // team sign-in turned off
   if (s.pv !== passcodeVersion(role)) return null;
   return { ...s, role };
 }
@@ -179,7 +184,7 @@ export function codeHash(code) {
   return crypto.createHmac('sha256', key()).update('coord:' + normCode(code)).digest('hex').slice(0, 32);
 }
 
-async function mainSheetId(req) {
+export async function mainSheetId(req) {
   if (process.env.SPREADSHEET_ID) return process.env.SPREADSHEET_ID.trim();
   const host = req.headers['x-forwarded-host'] || req.headers.host;
   const r = await fetch(`https://${host}/config.json`, { cache: 'no-store' });
