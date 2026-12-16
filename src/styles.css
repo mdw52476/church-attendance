@@ -337,6 +337,65 @@ input[type='checkbox'] {
 .topbar .icon-btn:hover {
   background: rgba(255, 255, 255, 0.12);
 }
+.header-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 15px;
+  background: #fff;
+  color: #24382f;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.header-live:hover {
+  background: #e9f0ec;
+}
+.header-dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: #d93a30;
+  animation: header-pulse 1.8s ease-out infinite;
+}
+@keyframes header-pulse {
+  from {
+    box-shadow: 0 0 0 0 rgba(217, 58, 48, 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 7px rgba(217, 58, 48, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .header-dot {
+    animation: none;
+  }
+}
+@media (max-width: 560px) {
+  .header-live {
+    padding: 0 10px;
+  }
+  .header-live .wide {
+    display: none;
+  }
+}
+/* phones: the logo stands in for "FC Hub" so the section name and the notice both fit */
+@media (max-width: 480px) {
+  .topbar:has(.header-live) .brand {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .topbar:has(.header-live) .chip.demo {
+    display: none;
+  }
+}
 .saving {
   font-size: 0.8rem;
   opacity: 0.85;

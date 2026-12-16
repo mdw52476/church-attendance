@@ -7,6 +7,7 @@ import { getEmail, getRole, hasValidToken, initAuth, isServerMode, isStaff, pass
 import type { Backend } from './data/backend';
 import { applyUpdate, useUpdateState } from './update';
 import { CheckIn } from './pages/CheckIn';
+import { MeetingNotice } from './staff/live';
 import { People } from './pages/People';
 import { History } from './pages/History';
 import { Reports } from './pages/Reports';
@@ -358,7 +359,7 @@ function Shell(props: { config: AppConfig; onSignOut: () => void; onSwitchToReal
   }, [staff, coordinator, route.path]); // eslint-disable-line react-hooks/exhaustive-deps
   const demo = backend.kind === 'demo';
   return (
-    <StaffProvider demo={demo} sheetId={props.config.staffSpreadsheetId} active={staff && part === 'staff'} onError={(m) => toast(m, 'error')}>
+    <StaffProvider demo={demo} sheetId={props.config.staffSpreadsheetId} active={staff && (part === 'staff' || demo)} onError={(m) => toast(m, 'error')}>
       <SchedProvider demo={demo} sheetId={props.config.spreadsheetId} active={(staff || coordinator) && part !== 'attendance'} onError={(m) => toast(m, 'error')}>
         <SvcProvider demo={demo} sheetId={props.config.spreadsheetId} active={(staff || coordinator) && part === 'services'} onError={(m) => toast(m, 'error')}>
           <ShellBody {...props} route={route} part={part} staff={staff} coordinator={coordinator} />
@@ -515,6 +516,7 @@ function ShellBody({ config, onSignOut, onSwitchToReal, route, part, staff, coor
         <PartSwitcher part={part} staff={staff} coordinator={coordinator} onPick={(p) => navigate(PARTS.find((x) => x.id === p)!.path)} />
         {backend.kind === 'demo' && <span className="chip sm demo">Demo</span>}
         <span className="spacer" />
+        {staff && <MeetingNotice sheetId={config.staffSpreadsheetId} demo={backend.kind === 'demo'} inStaff={part === 'staff'} onOpen={navigate} />}
         {(saving || staffStore.saving || schedStore.saving || svcStore.saving) && <span className="saving">Saving…</span>}
         <button className="icon-btn" onClick={refresh} aria-label="Refresh data" title="Refresh">
           <Icon name="refresh" size={18} />
