@@ -525,6 +525,57 @@ main:has(.song-card) {
   cursor: grab;
   touch-action: none;
 }
+.mx-wrap {
+  position: relative;
+}
+.mx-arrows {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 8px 8px 8px calc(var(--matrix-label) - 48px);
+  pointer-events: none;
+}
+.mx-arrow {
+  position: sticky;
+  top: 45vh;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--brand-logo);
+  color: #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.mx-arrow.left svg {
+  transform: scaleX(-1);
+}
+.mx-arrow:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* shown while the mouse is over the grid; on phones you swipe instead */
+@media (hover: hover) {
+  .mx-wrap:hover .mx-arrow:not(:disabled) {
+    opacity: 0.85;
+    pointer-events: auto;
+  }
+  .mx-wrap .mx-arrow:not(:disabled):hover {
+    opacity: 1;
+  }
+}
+body.dragging .mx-arrow,
+.mx-arrow:disabled {
+  visibility: hidden;
+}
 .matrix {
   padding: 0;
   overflow-x: auto;
@@ -639,13 +690,27 @@ main:has(.song-card) {
   flex: none;
   white-space: nowrap;
 }
-.mx-item.kind-header {
-  background: var(--brand-soft);
-  border-color: transparent;
-  font-weight: 700;
+/* a color for each kind: strong edge, faint tint */
+.matrix-page .kind-header {
+  --kind: var(--brand-logo);
 }
-.mx-item.kind-song {
-  border-left: 3px solid var(--brand-logo);
+.matrix-page .kind-item {
+  --kind: var(--returning);
+}
+.matrix-page .kind-song {
+  --kind: var(--first);
+}
+.matrix-page .kind-media {
+  --kind: var(--nonreg);
+}
+.mx-item,
+.tile {
+  border-left: 4px solid var(--kind);
+  background: color-mix(in srgb, var(--kind) 7%, var(--surface));
+}
+.mx-item.kind-header {
+  background: color-mix(in srgb, var(--kind) 24%, var(--surface));
+  font-weight: 700;
 }
 .mx-item.drop-before::before {
   top: -4px;

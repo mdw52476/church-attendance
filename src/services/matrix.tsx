@@ -1,5 +1,5 @@
 // Matrix: several services side by side, with items you can drag within a week or to another week.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Empty, Icon, Segmented } from '../components/ui';
 import { CellInput } from '../staff/parts';
 import { fmtDate, todayStr, uid } from '../util';
@@ -39,6 +39,52 @@ function Stepper({ label, value, onChange }: { label: string; value: number; onC
         <Icon name="plus" size={16} />
       </button>
     </span>
+  );
+}
+
+/** The scrolling grid, with arrows at its sides that move it one week at a time. */
+function SideScroll({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const goal = useRef({ week: 0, time: 0 });
+  const [more, setMore] = useState({ left: false, right: false });
+  const check = () => {
+    const el = ref.current;
+    if (!el) return;
+    const left = el.scrollLeft > 2;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+    setMore((m) => (m.left === left && m.right === right ? m : { left, right }));
+  };
+  useEffect(check); // weeks may have been added or taken away
+  useEffect(() => {
+    const ro = new ResizeObserver(check);
+    if (ref.current) ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  const go = (dir: 1 | -1) => {
+    const el = ref.current;
+    const week = el?.querySelector('.mx-dates .mx-cell')?.getBoundingClientRect().width;
+    if (!el || !week) return;
+    // line up with the start of a week, even after a free scroll; clicks made mid-scroll add up
+    const last = (el.scrollWidth - el.clientWidth) / week;
+    const at = Date.now() - goal.current.time < 500 ? goal.current.week : el.scrollLeft / week;
+    const to = Math.max(0, Math.min(last, dir > 0 ? Math.floor(at + 0.05) + 1 : Math.ceil(at - 0.05) - 1));
+    goal.current = { week: to, time: Date.now() };
+    el.scrollTo({ left: to * week, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+  return (
+    <div className="mx-wrap">
+      <div className="card matrix" data-drag-scroll="" ref={ref} onScroll={check}>
+        {children}
+      </div>
+      <div className="mx-arrows">
+        <button className="mx-arrow left" aria-label="Show earlier weeks" disabled={!more.left} onClick={() => go(-1)}>
+          <Icon name="chevron" size={22} />
+        </button>
+        <button className="mx-arrow" aria-label="Show later weeks" disabled={!more.right} onClick={() => go(1)}>
+          <Icon name="chevron" size={22} />
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -128,7 +174,7 @@ export function Matrix() {
           <span className="palette">
             <span className="muted small">Drag onto a week:</span>
             {KINDS.map((k) => (
-              <button key={k.id} className="tile" {...drag.handle('new:' + k.id, k.label)} aria-label={`Drag to add: ${k.label}`}>
+              <button key={k.id} className={`tile kind-${k.id}`} {...drag.handle('new:' + k.id, k.label)} aria-label={`Drag to add: ${k.label}`}>
                 <Icon name="grip" size={14} /> {k.label}
               </button>
             ))}
@@ -145,7 +191,7 @@ export function Matrix() {
           <Empty>No plans to show. Create one on the Plans page.</Empty>
         </div>
       ) : (
-        <div className="card matrix" data-drag-scroll="">
+        <SideScroll>
           {cells('mx-dates', '', (p) => (
             <button className="mx-date" onClick={() => navigate('/services/plan?id=' + p.id)}>
               <small>{typeName(db, p)}</small>
@@ -237,7 +283,7 @@ export function Matrix() {
                 ),
               ),
             )}
-        </div>
+        </SideScroll>
       )}
       {drag.ghost}
       {edit && <ItemEditor item={edit.item} isNew={edit.isNew} plan={edit.plan} onClose={() => setEdit(null)} />}
