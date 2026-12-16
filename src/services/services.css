@@ -698,7 +698,7 @@ body.dragging .mx-arrow,
   --kind: var(--returning);
 }
 .matrix-page .kind-song {
-  --kind: var(--first);
+  --kind: var(--toddler);
 }
 .matrix-page .kind-media {
   --kind: var(--nonreg);
@@ -706,7 +706,7 @@ body.dragging .mx-arrow,
 .mx-item,
 .tile {
   border-left: 4px solid var(--kind);
-  background: color-mix(in srgb, var(--kind) 7%, var(--surface));
+  background: color-mix(in srgb, var(--kind) 10%, var(--surface));
 }
 .mx-item.kind-header {
   background: color-mix(in srgb, var(--kind) 24%, var(--surface));
