@@ -191,6 +191,20 @@ label.check {
   font-weight: 400;
 }
 
+/* a color for each kind, on plans and the Matrix: strong edge, faint tint */
+.svc-page .kind-header {
+  --kind: var(--brand-logo);
+}
+.svc-page .kind-item {
+  --kind: var(--returning);
+}
+.svc-page .kind-song {
+  --kind: var(--toddler);
+}
+.svc-page .kind-media {
+  --kind: var(--nonreg);
+}
+
 /* order of service */
 .order {
   padding: 0;
@@ -220,18 +234,22 @@ label.check {
   grid-template-columns: var(--cols);
   gap: 0 12px;
   align-items: start;
-  padding: 9px 14px;
+  padding: 9px 14px 9px 10px;
   border-top: 1px solid var(--line);
+  border-left: 4px solid var(--kind, transparent);
   position: relative;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--kind, transparent) 10%, var(--surface));
 }
 .order.editable .order-row {
   grid-template-columns: 24px var(--cols);
-  padding-left: 6px;
+  padding-left: 4px;
 }
 .order-row > span {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.order-row.order-head {
+  background: var(--surface);
 }
 .order-head {
   font-size: max(11px, 0.75rem);
@@ -243,7 +261,7 @@ label.check {
   padding-bottom: 6px;
 }
 .order-row.kind-header {
-  background: var(--brand-soft);
+  background: color-mix(in srgb, var(--kind) 24%, var(--surface));
   padding-top: 6px;
   padding-bottom: 6px;
 }
@@ -278,7 +296,7 @@ label.check {
 }
 .o-name .icon {
   flex: none;
-  color: var(--brand-2);
+  color: var(--kind);
 }
 button.o-name {
   cursor: pointer;
@@ -315,6 +333,10 @@ button.o-name:hover {
   gap: 8px;
   padding: 12px 14px;
   border-top: 1px solid var(--line);
+}
+.order-add .btn {
+  border-left: 4px solid var(--kind);
+  background: color-mix(in srgb, var(--kind) 10%, var(--surface));
 }
 .song-links {
   display: inline-flex;
@@ -689,19 +711,6 @@ body.dragging .mx-arrow,
 .mx-item small.mx-len {
   flex: none;
   white-space: nowrap;
-}
-/* a color for each kind: strong edge, faint tint */
-.matrix-page .kind-header {
-  --kind: var(--brand-logo);
-}
-.matrix-page .kind-item {
-  --kind: var(--returning);
-}
-.matrix-page .kind-song {
-  --kind: var(--toddler);
-}
-.matrix-page .kind-media {
-  --kind: var(--nonreg);
 }
 .mx-item,
 .tile {

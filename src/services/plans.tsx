@@ -385,7 +385,7 @@ function Order({ plan }: { plan: Plan }) {
         {anyLength && <span>{t.complete ? 'Start' : 'Length'}</span>}
         <span>Title</span>
         <span>Person</span>
-        {notes && NOTE_COLS.map((c) => <span key={c.id}>{c.label}</span>)}
+        {notes && NOTE_COLS.map((c) => <span key={c.id}>{c.label.replace('/', '/\u200b')}</span>)}
       </div>
       <div data-drag-list={plan.id} className={`order-list ${drag.listClass(plan.id)}`}>
         {items.map((i) => {
@@ -460,7 +460,7 @@ function Order({ plan }: { plan: Plan }) {
       {canEdit && (
         <div className="order-add">
           {KINDS.map((k) => (
-            <button key={k.id} className="btn sm" onClick={() => add(k.id)}>
+            <button key={k.id} className={`btn sm kind-${k.id}`} onClick={() => add(k.id)}>
               <Icon name="plus" size={16} /> {k.label}
             </button>
           ))}
