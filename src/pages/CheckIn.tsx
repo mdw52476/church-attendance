@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../data/store';
 import { AGE_GROUPS, CATEGORIES, SECTIONS, type AgeGroup, type Category, type ChurchEvent, type EventType, type Family, type Person } from '../types';
-import { displayName, familyPrimary, fmtDate, fmtDateTime, matchesSearch, parseDate, sortKey, todayStr, uid } from '../util';
+import { addDays, displayName, familyPrimary, fmtDate, fmtDateTime, matchesSearch, parseDate, sortKey, todayStr, uid } from '../util';
 import { AgeChip, CategoryChip, Empty, FilterChip, Icon, Modal, SearchBox, SectionBadge, Segmented, StatusChip } from '../components/ui';
 import { PersonForm } from '../components/PersonForm';
 import { FamilyForm } from './People';
@@ -9,10 +9,23 @@ import { holdUpdates } from '../update';
 
 type View = 'list' | 'families' | 'sections';
 
-function defaultTypeFor(date: string, types: EventType[]): EventType | undefined {
-  const dow = String(parseDate(date).getDay());
+/** Check-in always opens on the Sunday service, whatever day it is. */
+function defaultType(types: EventType[]): EventType | undefined {
   const active = types.filter((t) => t.active).sort((a, b) => a.sortOrder - b.sortOrder);
-  return active.find((t) => t.dayOfWeek === dow) ?? active.find((t) => t.kind === 'sunday') ?? active[0];
+  return active.find((t) => t.kind === 'sunday') ?? active[0];
+}
+
+/** Today, or the last time this event's weekday came around (Sunday's service opened on a Wednesday → last Sunday). */
+function dateFor(type?: EventType): string {
+  const today = todayStr();
+  const dow = type?.dayOfWeek ? Number(type.dayOfWeek) : NaN;
+  return dow >= 0 && dow <= 6 ? addDays(today, -((parseDate(today).getDay() - dow + 7) % 7)) : today;
+}
+
+/** The attendance already saved for that day, so it's added to rather than entered twice. Unsaved check-ins on this device come first. */
+function savedFor(events: ChurchEvent[], date: string, type?: EventType): ChurchEvent | undefined {
+  if (!type || type.kind === 'special' || localStorage.getItem(`ca.draft.new:${date}:${type.id}`)) return undefined;
+  return events.find((e) => e.date === date && e.eventTypeId === type.id);
 }
 
 const prefs = {
@@ -39,10 +52,17 @@ export function CheckIn({ eventId: routeEventId, onNavigate }: { eventId?: strin
 
   // ---- which event ----
   const routeEvent = routeEventId ? db.Events.find((e) => e.id === routeEventId) : undefined;
-  const [date, setDate] = useState(() => routeEvent?.date ?? todayStr());
-  const [typeId, setTypeId] = useState(() => routeEvent?.eventTypeId ?? defaultTypeFor(todayStr(), db.EventTypes)?.id ?? '');
-  const [eventId, setEventId] = useState<string | null>(routeEvent?.id ?? null);
-  const [name, setName] = useState(routeEvent?.name ?? '');
+  const [start] = useState(() => {
+    if (routeEvent) return { date: routeEvent.date, typeId: routeEvent.eventTypeId, event: routeEvent };
+    const t = defaultType(db.EventTypes);
+    const d = dateFor(t);
+    return { date: d, typeId: t?.id ?? '', event: savedFor(db.Events, d, t) };
+  });
+  const [date, setDate] = useState(start.date);
+  const [typeId, setTypeId] = useState(start.typeId);
+  const [eventId, setEventId] = useState<string | null>(start.event?.id ?? null);
+  const [name, setName] = useState(start.event?.name ?? '');
+  const [datePicked, setDatePicked] = useState(!!routeEvent); // a date someone chose stays put when they change the event
   const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
@@ -56,8 +76,15 @@ export function CheckIn({ eventId: routeEventId, onNavigate }: { eventId?: strin
   }, [routeEventId]);
 
   useEffect(() => {
-    if (!typeId && types.length) setTypeId(defaultTypeFor(date, db.EventTypes)?.id ?? types[0].id);
-  }, [types, typeId, date, db.EventTypes]);
+    if (typeId || !types.length) return;
+    const t = defaultType(types);
+    const d = dateFor(t);
+    const saved = savedFor(db.Events, d, t);
+    setTypeId(t!.id);
+    setDate(d);
+    setEventId(saved?.id ?? null);
+    setName(saved?.name ?? '');
+  }, [types, typeId, db.Events]);
 
   const type = db.EventTypes.find((t) => t.id === typeId);
   const sameDay = db.Events.filter((e) => e.date === date && e.eventTypeId === typeId);
@@ -670,6 +697,7 @@ export function CheckIn({ eventId: routeEventId, onNavigate }: { eventId?: strin
                 switchEvent(() => {
                   const d = e.target.value || todayStr();
                   setDate(d);
+                  setDatePicked(true);
                   const existing = db.Events.filter((x) => x.date === d && x.eventTypeId === typeId);
                   setEventId(type?.kind !== 'special' && existing.length ? existing[0].id : null);
                   setName(type?.kind !== 'special' && existing.length ? existing[0].name : '');
@@ -686,8 +714,10 @@ export function CheckIn({ eventId: routeEventId, onNavigate }: { eventId?: strin
                   className={`pill ${t.id === typeId ? 'on' : ''}`}
                   onClick={() =>
                     switchEvent(() => {
+                      const d = datePicked ? date : dateFor(t);
                       setTypeId(t.id);
-                      const existing = db.Events.filter((x) => x.date === date && x.eventTypeId === t.id);
+                      setDate(d);
+                      const existing = db.Events.filter((x) => x.date === d && x.eventTypeId === t.id);
                       setEventId(t.kind !== 'special' && existing.length ? existing[0].id : null);
                       setName(t.kind !== 'special' && existing.length ? existing[0].name : '');
                     })
