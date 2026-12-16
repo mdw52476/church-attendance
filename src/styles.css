@@ -2261,6 +2261,7 @@ h4.sub {
 }
 .spot {
   display: flex;
+  min-height: 26px;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
@@ -2289,12 +2290,14 @@ h4.sub {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 22px;
-  padding: 1px 8px;
+  position: relative;
+  min-height: 16px;
+  padding: 0 6px;
   border: 0;
-  border-radius: 11px;
+  border-radius: 8px;
   font: inherit;
-  font-size: max(11px, 0.78rem);
+  font-size: 10px;
+  line-height: 16px;
   font-weight: 600;
   white-space: nowrap;
   vertical-align: middle;
@@ -2302,12 +2305,14 @@ h4.sub {
   print-color-adjust: exact;
 }
 .confirm-mark.yes {
-  width: 22px;
+  width: 16px;
   padding: 0;
   background: var(--ok);
   color: #fff;
 }
 .confirm-mark.yes svg {
+  width: 10px;
+  height: 10px;
   stroke-width: 3.5;
 }
 .confirm-mark.no {
@@ -2315,8 +2320,8 @@ h4.sub {
   color: var(--infant-ink);
 }
 .confirm-mark.small {
-  width: 10px;
-  min-height: 10px;
+  width: 8px;
+  min-height: 8px;
   padding: 0;
   background: var(--infant);
 }
@@ -2340,15 +2345,25 @@ button.needed {
     filter: brightness(0.94);
   }
 }
-/* bigger to tap on phones */
+/* on phones they look small but the area you can tap is bigger */
 @media (pointer: coarse) {
-  button.confirm-mark,
-  button.needed {
-    min-height: 30px;
-    border-radius: 15px;
+  .confirm-mark,
+  .needed {
+    min-height: 18px;
+    border-radius: 9px;
+    font-size: 11px;
   }
-  button.confirm-mark.yes {
-    width: 30px;
+  .confirm-mark.yes {
+    width: 18px;
+  }
+  .confirm-mark.small {
+    min-height: 8px;
+  }
+  button.confirm-mark::after,
+  button.needed::after {
+    content: '';
+    position: absolute;
+    inset: -7px -4px;
   }
 }
 .spot-name.warn {
